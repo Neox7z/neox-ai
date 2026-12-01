@@ -3,9 +3,11 @@ use tauri::Manager;
 mod commands;
 mod db;
 mod terminal;
+mod mcp;
 
 use db::Database;
 use terminal::TerminalManager;
+use mcp::McpManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,6 +30,7 @@ pub fn run() {
             log::info!("Neox AI database ready at {:?}", db_path);
             app.manage(database);
             app.manage(TerminalManager::new());
+            app.manage(McpManager::new());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -64,6 +67,10 @@ pub fn run() {
             commands::list_terminal_processes,
             commands::cancel_terminal,
             commands::run_terminal,
+            commands::mcp_call_tool,
+            commands::mcp_list_sessions,
+            commands::mcp_stop,
+            commands::mcp_start,
             commands::delete_mcp_server,
             commands::list_mcp_servers,
             commands::save_mcp_server,

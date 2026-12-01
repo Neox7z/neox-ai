@@ -453,3 +453,37 @@ pub fn list_mcp_servers(db: State<'_, Database>) -> Result<Vec<McpServerRow>, St
 pub fn delete_mcp_server(db: State<'_, Database>, id: String) -> Result<(), String> {
     db.delete_mcp_server(&id)
 }
+
+
+// ---------- MCP stdio ----------
+use crate::mcp::{McpManager, McpStartRequest, McpSessionInfo};
+use serde_json::Value;
+
+#[tauri::command]
+pub async fn mcp_start(
+    mgr: State<'_, McpManager>,
+    request: McpStartRequest,
+) -> Result<McpSessionInfo, String> {
+    mgr.start_and_initialize(request).await
+}
+
+#[tauri::command]
+pub async fn mcp_stop(mgr: State<'_, McpManager>, server_id: String) -> Result<(), String> {
+    mgr.stop(&server_id).await
+}
+
+#[tauri::command]
+pub async fn mcp_list_sessions(mgr: State<'_, McpManager>) -> Result<Vec<String>, String> {
+    Ok(mgr.list_sessions().await)
+}
+
+#[tauri::command]
+pub async fn mcp_call_tool(
+    mgr: State<'_, McpManager>,
+    server_id: String,
+    name: String,
+    arguments: Value,
+    timeout_ms: Option<u64>,
+) -> Result<Value, String> {
+    mgr.call_tool(&server_id, &name, arguments, timeout_ms.unwrap_or(30_000)).await
+}

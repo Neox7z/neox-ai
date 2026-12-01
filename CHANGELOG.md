@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.5] — 2026-12-01
+
+### Added
+- Execution store → Tauri IPC → SQLite persistence (debounced + terminal flush)
+- Recovery of executions on load; interrupted runs marked failed (no auto-resume)
+- MCP stdio bridge in Rust (JSON-RPC initialize, tools/list, tools/call)
+- IPC: mcp_start, mcp_stop, mcp_list_sessions, mcp_call_tool
+- Settings → MCP Servers panel (trust-first UI)
+
+### Changed
+- loadExecutionsFromStorage is async and prefers SQLite
+
+### Known limits
+- cargo/tauri build blocked in CI sandbox (registry 502)
+- MCP process spawn only inside desktop Tauri
+
+
 ## [0.1.4] — 2026-12-01
 
 ### Added

@@ -1,12 +1,5 @@
 /**
- * MCP Manager — registry and lifecycle (foundation).
- *
- * Security model:
- * - Servers start disconnected and untrusted
- * - Enabling requires explicit trust
- * - Tools from MCP never get global permissions automatically
- * - Credentials go to keyring keys `mcp:<serverId>:*` (not implemented runtime yet)
- * - Actual process spawn / SSE transport lands when desktop integration is verified
+ * MCP Manager — trust-first registry + stdio bridge via Tauri.
  */
 
 import type { McpServerConfig, McpToolSchema } from "./types";
@@ -23,45 +16,56 @@ export function getMcpServer(id: string): McpServerConfig | undefined {
 }
 
 export async function registerMcpServer(
-  input: Omit<McpServerConfig, "status" | "tools" | "createdAt" | "updatedAt" | "trusted"> & {
-    trusted?: boolean;
-  }
+  input: Omit<
+    McpServerConfig,
+    "status" | "tools" | "createdAt" | "updatedAt" | "trusted"
+  > & { trusted?: boolean }
 ): Promise<McpServerConfig> {
   const now = new Date().toISOString();
   const server: McpServerConfig = {
     ...input,
     trusted: input.trusted ?? false,
-    status: input.enabled && (input.trusted ?? false) ? "disconnected" : "disabled",
+    status: "disabled",
     tools: [],
     createdAt: now,
     updatedAt: now,
   };
-
-  if (!server.trusted && server.enabled) {
+  if (!server.trusted) {
     server.enabled = false;
-    server.status = "disabled";
-    server.lastError = "Server must be trusted before enabling";
   }
-
   localRegistry.set(server.id, server);
   await persistServer(server);
   return server;
 }
 
-export async function setMcpTrusted(id: string, trusted: boolean): Promise<McpServerConfig | null> {
+export async function setMcpTrusted(
+  id: string,
+  trusted: boolean
+): Promise<McpServerConfig | null> {
   const s = localRegistry.get(id);
   if (!s) return null;
   s.trusted = trusted;
   if (!trusted) {
     s.enabled = false;
     s.status = "disabled";
+    if (isTauri()) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("mcp_stop", { serverId: id });
+      } catch {
+        /* ignore */
+      }
+    }
   }
   s.updatedAt = new Date().toISOString();
   await persistServer(s);
   return s;
 }
 
-export async function setMcpEnabled(id: string, enabled: boolean): Promise<McpServerConfig | null> {
+export async function setMcpEnabled(
+  id: string,
+  enabled: boolean
+): Promise<McpServerConfig | null> {
   const s = localRegistry.get(id);
   if (!s) return null;
   if (enabled && !s.trusted) {
@@ -70,37 +74,148 @@ export async function setMcpEnabled(id: string, enabled: boolean): Promise<McpSe
     return s;
   }
   s.enabled = enabled;
-  s.status = enabled ? "disconnected" : "disabled";
+  if (!enabled) {
+    s.status = "disabled";
+    if (isTauri()) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("mcp_stop", { serverId: id });
+      } catch {
+        /* ignore */
+      }
+    }
+  } else {
+    s.status = "disconnected";
+  }
   s.updatedAt = new Date().toISOString();
   await persistServer(s);
   return s;
 }
 
-/**
- * Discover tools — placeholder until transport is wired.
- * Returns empty tools and sets status; does not spawn untrusted processes.
- */
-export async function discoverMcpTools(id: string): Promise<McpToolSchema[]> {
+/** Start stdio process + initialize + tools/list (Tauri only, trusted only). */
+export async function connectMcpServer(id: string): Promise<McpServerConfig> {
   const s = localRegistry.get(id);
   if (!s) throw new Error("MCP server not found");
-  if (!s.trusted || !s.enabled) {
-    throw new Error("Server must be trusted and enabled to discover tools");
+  if (!s.trusted) throw new Error("Server must be trusted first");
+  if (!s.enabled) throw new Error("Server is disabled");
+  if (!isTauri()) {
+    s.status = "error";
+    s.lastError = "MCP stdio requires the desktop app (Tauri)";
+    return s;
   }
-  // Real stdio/SSE transport not connected in this foundation layer.
-  s.status = "error";
-  s.lastError =
-    "MCP transport runtime not yet connected. Server is registered; discovery requires desktop MCP bridge.";
+
+  s.status = "connecting";
   s.updatedAt = new Date().toISOString();
-  await persistServer(s);
-  return [];
+  notifySoft();
+
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    const parts = (s.commandOrUrl || "").trim().split(/\s+/);
+    const command = parts[0];
+    const args = parts.slice(1);
+    const info = await invoke<{
+      server_id: string;
+      status: string;
+      tools: Array<{
+        name: string;
+        description?: string;
+        input_schema?: Record<string, unknown>;
+      }>;
+      error?: string;
+    }>("mcp_start", {
+      request: {
+        server_id: id,
+        command,
+        args,
+        env: s.env || null,
+        trusted: true,
+        enabled: true,
+        cwd: null,
+      },
+    });
+
+    s.status = info.status === "connected" ? "connected" : "error";
+    s.tools = (info.tools || []).map(
+      (t): McpToolSchema => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.input_schema,
+      })
+    );
+    s.lastError = info.error;
+    s.updatedAt = new Date().toISOString();
+    await persistServer(s);
+    return s;
+  } catch (err) {
+    s.status = "error";
+    s.lastError = err instanceof Error ? err.message : String(err);
+    s.updatedAt = new Date().toISOString();
+    await persistServer(s);
+    return s;
+  }
+}
+
+export async function disconnectMcpServer(id: string): Promise<void> {
+  const s = localRegistry.get(id);
+  if (isTauri()) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("mcp_stop", { serverId: id });
+    } catch {
+      /* ignore */
+    }
+  }
+  if (s) {
+    s.status = s.enabled ? "disconnected" : "disabled";
+    s.updatedAt = new Date().toISOString();
+    await persistServer(s);
+  }
+}
+
+export async function callMcpTool(
+  serverId: string,
+  name: string,
+  args: Record<string, unknown> = {},
+  timeoutMs = 30_000
+): Promise<unknown> {
+  const s = localRegistry.get(serverId);
+  if (!s?.trusted || !s.enabled) {
+    throw new Error("Server must be trusted and enabled");
+  }
+  if (s.status !== "connected") {
+    throw new Error("Server is not connected");
+  }
+  if (!isTauri()) throw new Error("Tauri required");
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke("mcp_call_tool", {
+    serverId,
+    name,
+    arguments: args,
+    timeoutMs,
+  });
+}
+
+export async function discoverMcpTools(id: string): Promise<McpToolSchema[]> {
+  const s = await connectMcpServer(id);
+  return s.tools;
 }
 
 export async function removeMcpServer(id: string): Promise<void> {
+  await disconnectMcpServer(id);
   localRegistry.delete(id);
   if (isTauri()) {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("delete_mcp_server", { id });
+    } catch {
+      /* ignore */
+    }
+  } else {
+    try {
+      localStorage.setItem(
+        "neox:mcp:servers",
+        JSON.stringify(listMcpServersLocal())
+      );
     } catch {
       /* ignore */
     }
@@ -110,8 +225,10 @@ export async function removeMcpServer(id: string): Promise<void> {
 async function persistServer(server: McpServerConfig) {
   if (!isTauri()) {
     try {
-      const all = listMcpServersLocal();
-      localStorage.setItem("neox:mcp:servers", JSON.stringify(all));
+      localStorage.setItem(
+        "neox:mcp:servers",
+        JSON.stringify(listMcpServersLocal())
+      );
     } catch {
       /* ignore */
     }
@@ -136,8 +253,12 @@ async function persistServer(server: McpServerConfig) {
       },
     });
   } catch {
-    /* offline / not built */
+    /* ignore */
   }
+}
+
+function notifySoft() {
+  /* UI polls listMcpServersLocal */
 }
 
 export async function loadMcpServers(): Promise<McpServerConfig[]> {

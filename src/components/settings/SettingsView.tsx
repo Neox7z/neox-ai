@@ -1,3 +1,4 @@
+import { McpPanel } from "./McpPanel";
 import { useState } from "react";
 import { useAppStore } from "@/stores/appStore";
 import { ProvidersPanel } from "./ProvidersPanel";
@@ -10,6 +11,7 @@ const sections = [
   { id: "general", label: "General" },
   { id: "providers", label: "Providers & Models" },
   { id: "permissions", label: "Permissions" },
+  { id: "mcp", label: "MCP Servers" },
   { id: "appearance", label: "Appearance" },
   { id: "memory", label: "Memory" },
   { id: "about", label: "About" },
@@ -65,6 +67,7 @@ export function SettingsView() {
           {section === "general" && <GeneralPanel />}
           {section === "providers" && <ProvidersPanel />}
           {section === "permissions" && <PermissionsPanel />}
+          {section === "mcp" && <McpPanel />}
           {section === "appearance" && <AppearancePanel />}
           {section === "memory" && <MemoryPanel />}
           {section === "about" && <AboutPanel />}
