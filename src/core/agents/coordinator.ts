@@ -66,10 +66,13 @@ function isCancelled(signal?: { cancelled: boolean }) {
  */
 function looksSimple(input: string): boolean {
   const t = input.trim();
-  if (t.length < 80) return true;
   const complexHints =
     /\b(analiza|analyze|refactor|audita|audit|arregla|fix|implementa|implement|proyecto|project|multi|varios|architecture|seguridad|security)\b/i;
-  return !complexHints.test(t);
+  // Keywords force multi-agent planning even on shorter prompts
+  if (complexHints.test(t)) return false;
+  // Very short, non-keyword prompts stay direct
+  if (t.length < 80) return true;
+  return true;
 }
 
 /**

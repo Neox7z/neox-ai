@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.5] — stabilization notes
+
+### Fixed
+- Multi-agent `looksSimple` keyword detection on short prompts
+- Async load of executions in AgentsView
+- Added safe `scripts/mock-mcp-server.mjs` for MCP protocol tests
+
+### Verified offline
+- Mock MCP JSON-RPC cycle
+- Trust lifecycle rules
+- IPC handler registration consistency
+
 ## [0.1.5] — 2026-12-01
 
 ### Added

@@ -22,7 +22,7 @@ export function AgentsView() {
   const [activeTaskId, setActiveTaskId] = useState<string | undefined>();
 
   useEffect(() => {
-    loadExecutionsFromStorage();
+    void loadExecutionsFromStorage();
   }, []);
 
   const handleRun = async (agentId: string) => {
