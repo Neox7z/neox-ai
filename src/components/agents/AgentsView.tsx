@@ -2,6 +2,10 @@ import { useState } from "react";
 import { useAppStore } from "@/stores/appStore";
 import { Bot, Play, Loader2 } from "lucide-react";
 import { runAgent } from "@/core/agents/runtime";
+import { coordinate } from "@/core/agents/coordinator";
+import { loadExecutionsFromStorage } from "@/core/agents/executionStore";
+import { ExecutionPanel } from "./ExecutionPanel";
+import { useEffect } from "react";
 
 export function AgentsView() {
   const agents = useAppStore((s) => s.agents);
@@ -15,6 +19,11 @@ export function AgentsView() {
 
   const [runningId, setRunningId] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [activeTaskId, setActiveTaskId] = useState<string | undefined>();
+
+  useEffect(() => {
+    loadExecutionsFromStorage();
+  }, []);
 
   const handleRun = async (agentId: string) => {
     const agent = agents.find((a) => a.id === agentId);
@@ -26,7 +35,9 @@ export function AgentsView() {
 
     const input = window.prompt(
       `Task for ${agent.name}:`,
-      "Summarize your capabilities and how you can help."
+      agent.id === "neox-main"
+        ? "Analyze the architecture and propose improvements."
+        : "Summarize your capabilities and how you can help."
     );
     if (!input?.trim()) return;
 
@@ -58,6 +69,7 @@ export function AgentsView() {
           workspaceRoot: settings.workspacePath || "/workspace",
         });
         message = result.message;
+        setActiveTaskId(result.task.id);
       } else {
         const result = await runAgent({
           agent,
@@ -84,7 +96,6 @@ export function AgentsView() {
         ],
       });
       setActiveConversationId(convId);
-      setActiveView("chat");
     } catch (err) {
       setLastError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -93,40 +104,37 @@ export function AgentsView() {
   };
 
   return (
-    <div className="flex h-full flex-col pt-12 md:pt-0 pb-14 md:pb-0">
-      <header className="flex h-12 shrink-0 items-center border-b border-surface-800 px-4">
-        <h1 className="text-sm font-semibold">Agents</h1>
-      </header>
-
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
-        <p className="mb-4 text-sm text-surface-400">
-          Specialized agents coordinated by Neox Main Agent. Each has its own
-          system prompt, tools and skills. Run executes a real model turn with
-          that agent&apos;s identity (tool loops require the Tool Engine).
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="border-b border-surface-800 px-4 py-3">
+        <h2 className="text-lg font-semibold text-surface-50">Agents</h2>
+        <p className="text-sm text-surface-400">
+          Specialized agents coordinated by Neox Main. Live plan, subtasks and activity appear below
+          when Main runs a complex task.
         </p>
+      </div>
 
+      <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {lastError && (
-          <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          <div className="rounded-lg border border-red-900/50 bg-red-950/40 px-3 py-2 text-sm text-red-300">
             {lastError}
           </div>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {agents.map((agent) => (
-            <div key={agent.id} className="neox-card flex flex-col p-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neox-600/20">
-                  <Bot className="h-4 w-4 text-neox-400" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">{agent.name}</div>
-                  <div className="mt-0.5 text-xs text-surface-500 line-clamp-2">
-                    {agent.description}
-                  </div>
-                </div>
+            <div
+              key={agent.id}
+              className="flex flex-col rounded-xl border border-surface-800 bg-surface-900/50 p-4"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <Bot className="h-5 w-5 text-sky-400" />
+                <h3 className="font-medium text-surface-100">{agent.name}</h3>
               </div>
-              <div className="mt-3 flex flex-wrap gap-1">
-                {agent.tools.slice(0, 4).map((t) => (
+              <p className="mb-3 flex-1 text-xs text-surface-400 line-clamp-3">
+                {agent.description}
+              </p>
+              <div className="mb-3 flex flex-wrap gap-1">
+                {(agent.tools || []).slice(0, 4).map((t) => (
                   <span
                     key={t}
                     className="rounded bg-surface-800 px-1.5 py-0.5 text-[10px] text-surface-400"
@@ -135,22 +143,29 @@ export function AgentsView() {
                   </span>
                 ))}
               </div>
-              <div className="mt-auto pt-3">
-                <button
-                  className="neox-btn-ghost w-full text-xs"
-                  disabled={runningId === agent.id}
-                  onClick={() => handleRun(agent.id)}
-                >
-                  {runningId === agent.id ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Play className="h-3 w-3" />
-                  )}
-                  {runningId === agent.id ? "Running…" : "Run"}
-                </button>
-              </div>
+              <button
+                type="button"
+                className="neox-btn-primary flex items-center justify-center gap-2 text-sm"
+                disabled={runningId === agent.id}
+                onClick={() => handleRun(agent.id)}
+              >
+                {runningId === agent.id ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Running…
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4" /> Run
+                  </>
+                )}
+              </button>
             </div>
           ))}
+        </div>
+
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-surface-200">Execution monitor</h3>
+          <ExecutionPanel taskId={activeTaskId} />
         </div>
       </div>
     </div>

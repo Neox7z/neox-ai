@@ -1,80 +1,56 @@
-# Neox AI — STATUS
+# Neox AI — STATUS v0.1.4
 
-**Local version:** v0.1.3  
 **Date:** 2026-12-01  
-**Repo:** https://github.com/Neox7z/neox-ai (remoto incompleto; **no push** en esta sesión)
+**Workspace:** `/home/workdir/artifacts/neox-ai`  
+**Remote:** https://github.com/Neox7z/neox-ai (**no push**)
 
-## Estado real
+## Summary
 
-| Área | Estado |
-|------|--------|
-| Tool Engine (TS) | Implementado y verificado (tsx) |
-| Terminal nativa Rust | Implementado (`src-tauri/src/terminal/mod.rs` + IPC) |
-| Terminal TS bridge | Usa `run_terminal` IPC; browser → not_available |
-| Multi-agente | Implementado (`coordinator.ts`) — plan + delegación + consolidación |
-| UI Agents | Main Agent usa `coordinate`; otros `runAgent` |
-| GitHub sync | Pendiente de autorización |
-| Git local | Workspace no es repo git |
+Local Git initialized and committed (v0.1.3 snapshot). v0.1.4 adds multi-agent UI monitor, event bus, execution store, SQLite schemas for executions + MCP, and MCP Manager foundation (trust-first, no silent spawn).
 
-## Implementado en v0.1.3
+## Implemented (v0.1.4)
 
-### Terminal nativa (Rust)
-- `TerminalManager` con registro de procesos activos
-- `run` / `cancel` / `list_active`
-- Preferencia argv (program + args) vs shell (`use_shell`, solo developer/lab)
-- Workspace cwd enforcement
-- Timeout, cancel, límites de salida
-- Bloqueo de binarios y patrones peligrosos
-- Perfiles: read-only denegado; assisted sin shell; developer/lab con shell
-- Env filtrado (no hereda secrets)
-- IPC: `run_terminal`, `cancel_terminal`, `list_terminal_processes`
+| Area | Status | Notes |
+|------|--------|-------|
+| Local Git | Done | `git init`, snapshot commit of source (no secrets) |
+| Event bus | Done | `publishAgentEvent` / `subscribeAgentEvents` |
+| Execution store | Done | In-memory + localStorage; cancel flags |
+| ExecutionPanel UI | Done | Plan, subtasks, activity, cancel, history |
+| AgentsView | Done | Main → coordinate; monitor panel |
+| SQLite agent_executions | Schema + CRUD | IPC registered |
+| SQLite mcp_servers | Schema + CRUD | IPC registered |
+| MCP Manager | Foundation | Register, trust, enable gates; no transport spawn |
+| Coordinator events | Wired | emit → bus + store |
 
-### Multi-agente
-- Tipos: Task, Subtask, DelegationPlan, events
-- `coordinate()`: simple → direct; complejo → plan JSON → subagentes
-- Concurrencia limitada, dependencias, cancelación
-- Fallos no se inventan; consolidación honesta
-- Profundidad/cantidad limitadas
-
-## Tests ejecutados
+## Tests run this session
 
 ```
-tsx tool engine (prev): PASS
-tsx terminal client:
-  rm -rf / → permission_denied PASS
-  echo in browser → not_available PASS
-  read-only → permission_denied PASS
-rustc logic (path_under, dangerous): PASS
-cargo/tauri e2e terminal: NO ejecutado (entorno sin build Tauri completo)
-multi-agente e2e con modelo: NO (requiere API key + app)
+FOUNDATION_LOGIC_PASS
+  event_bus true
+  mcp_untrusted true
+  mcp_block_enable true
+  simple_short true
+  complex_analyze true
 ```
 
-## Archivos nuevos
-- src-tauri/src/terminal/mod.rs
-- src/core/agents/types.ts
-- src/core/agents/coordinator.ts
+Not run: full Tauri compile, MCP process spawn, multi-agent e2e with live models.
 
-## Archivos modificados
-- src-tauri/src/lib.rs
-- src-tauri/src/commands.rs
-- src/core/tools/terminal.ts
-- src/lib/tauri.ts
-- src/components/agents/AgentsView.tsx
-- STATUS.md
+## Security
 
-## Limitaciones
-- Ejecución real de procesos solo dentro de la app Tauri desktop
-- Multi-agente plan depende del modelo; fallback a direct si JSON inválido
-- Sin push a GitHub
-- cargo test del crate completo no corrido aquí
+- MCP servers default untrusted; cannot enable without trust
+- Discover refuses untrusted/disabled
+- No automatic global tool permissions for MCP
+- Gitignore covers .env, keys, db files
 
-## Riesgos pendientes
-- Shell mode sigue siendo potente en developer/lab — revisar allowlists de binarios
-- Consolidación multi-agente consume tokens extra
-- Cancelación cooperativa (flag); kill best-effort
+## Git
 
-## Próxima prioridad
-1. Sync a GitHub (con autorización)
-2. UI de plan/subtasks en tiempo real
-3. Tests de integración Tauri terminal en máquina de desarrollo
-4. MCP Manager
+- Local branch `main` with at least one commit (v0.1.3 foundation)
+- No remote push
+- Remote still incomplete vs local
+
+## Next
+
+1. Push/sync when authorized
+2. Wire ExecutionPanel to SQLite IPC
+3. MCP stdio transport in Rust (spawn only trusted)
+4. Live model e2e multi-agent

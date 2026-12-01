@@ -156,6 +156,39 @@ impl Database {
                 updated_at TEXT NOT NULL
             );
 
+CREATE TABLE IF NOT EXISTS agent_executions (
+  id TEXT PRIMARY KEY,
+  conversation_id TEXT,
+  title TEXT NOT NULL,
+  input TEXT NOT NULL,
+  status TEXT NOT NULL,
+  plan TEXT,
+  final_report TEXT,
+  error TEXT,
+  coordinator_agent_id TEXT,
+  subtasks_json TEXT,
+  events_json TEXT,
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS mcp_servers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  transport TEXT NOT NULL,
+  command_or_url TEXT,
+  env_json TEXT,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  trusted INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'disconnected',
+  tools_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+
             CREATE TABLE IF NOT EXISTS usage (
                 id TEXT PRIMARY KEY,
                 provider_id TEXT,
@@ -621,6 +654,194 @@ pub struct MemoryRow {
     pub metadata_json: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+
+
+// ---------- Agent executions ----------
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentExecutionRow {
+    pub id: String,
+    pub conversation_id: Option<String>,
+    pub title: String,
+    pub input: String,
+    pub status: String,
+    pub plan: Option<String>,
+    pub final_report: Option<String>,
+    pub error: Option<String>,
+    pub coordinator_agent_id: Option<String>,
+    pub subtasks_json: Option<String>,
+    pub events_json: Option<String>,
+    pub created_at: String,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+}
+
+impl Database {
+    pub fn save_agent_execution(&self, row: &AgentExecutionRow) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO agent_executions (id, conversation_id, title, input, status, plan, final_report, error, coordinator_agent_id, subtasks_json, events_json, created_at, started_at, finished_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+             ON CONFLICT(id) DO UPDATE SET
+               status=excluded.status,
+               plan=excluded.plan,
+               final_report=excluded.final_report,
+               error=excluded.error,
+               subtasks_json=excluded.subtasks_json,
+               events_json=excluded.events_json,
+               started_at=excluded.started_at,
+               finished_at=excluded.finished_at",
+            rusqlite::params![
+                row.id,
+                row.conversation_id,
+                row.title,
+                row.input,
+                row.status,
+                row.plan,
+                row.final_report,
+                row.error,
+                row.coordinator_agent_id,
+                row.subtasks_json,
+                row.events_json,
+                row.created_at,
+                row.started_at,
+                row.finished_at,
+            ],
+        ).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_agent_executions(&self, limit: i64) -> Result<Vec<AgentExecutionRow>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn.prepare(
+            "SELECT id, conversation_id, title, input, status, plan, final_report, error, coordinator_agent_id, subtasks_json, events_json, created_at, started_at, finished_at
+             FROM agent_executions ORDER BY created_at DESC LIMIT ?1"
+        ).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map([limit], |r| {
+            Ok(AgentExecutionRow {
+                id: r.get(0)?,
+                conversation_id: r.get(1)?,
+                title: r.get(2)?,
+                input: r.get(3)?,
+                status: r.get(4)?,
+                plan: r.get(5)?,
+                final_report: r.get(6)?,
+                error: r.get(7)?,
+                coordinator_agent_id: r.get(8)?,
+                subtasks_json: r.get(9)?,
+                events_json: r.get(10)?,
+                created_at: r.get(11)?,
+                started_at: r.get(12)?,
+                finished_at: r.get(13)?,
+            })
+        }).map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| e.to_string())?);
+        }
+        Ok(out)
+    }
+
+    pub fn get_agent_execution(&self, id: &str) -> Result<Option<AgentExecutionRow>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn.prepare(
+            "SELECT id, conversation_id, title, input, status, plan, final_report, error, coordinator_agent_id, subtasks_json, events_json, created_at, started_at, finished_at
+             FROM agent_executions WHERE id = ?1"
+        ).map_err(|e| e.to_string())?;
+        let mut rows = stmt.query_map([id], |r| {
+            Ok(AgentExecutionRow {
+                id: r.get(0)?,
+                conversation_id: r.get(1)?,
+                title: r.get(2)?,
+                input: r.get(3)?,
+                status: r.get(4)?,
+                plan: r.get(5)?,
+                final_report: r.get(6)?,
+                error: r.get(7)?,
+                coordinator_agent_id: r.get(8)?,
+                subtasks_json: r.get(9)?,
+                events_json: r.get(10)?,
+                created_at: r.get(11)?,
+                started_at: r.get(12)?,
+                finished_at: r.get(13)?,
+            })
+        }).map_err(|e| e.to_string())?;
+        match rows.next() {
+            Some(Ok(r)) => Ok(Some(r)),
+            Some(Err(e)) => Err(e.to_string()),
+            None => Ok(None),
+        }
+    }
+}
+
+// ---------- MCP servers ----------
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct McpServerRow {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub transport: String,
+    pub command_or_url: Option<String>,
+    pub env_json: Option<String>,
+    pub enabled: i64,
+    pub trusted: i64,
+    pub status: String,
+    pub tools_json: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl Database {
+    pub fn save_mcp_server(&self, row: &McpServerRow) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO mcp_servers (id, name, description, transport, command_or_url, env_json, enabled, trusted, status, tools_json, created_at, updated_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
+             ON CONFLICT(id) DO UPDATE SET
+               name=excluded.name,
+               description=excluded.description,
+               transport=excluded.transport,
+               command_or_url=excluded.command_or_url,
+               env_json=excluded.env_json,
+               enabled=excluded.enabled,
+               trusted=excluded.trusted,
+               status=excluded.status,
+               tools_json=excluded.tools_json,
+               updated_at=excluded.updated_at",
+            rusqlite::params![
+                row.id, row.name, row.description, row.transport, row.command_or_url,
+                row.env_json, row.enabled, row.trusted, row.status, row.tools_json,
+                row.created_at, row.updated_at,
+            ],
+        ).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn list_mcp_servers(&self) -> Result<Vec<McpServerRow>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn.prepare(
+            "SELECT id, name, description, transport, command_or_url, env_json, enabled, trusted, status, tools_json, created_at, updated_at FROM mcp_servers ORDER BY name"
+        ).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map([], |r| {
+            Ok(McpServerRow {
+                id: r.get(0)?, name: r.get(1)?, description: r.get(2)?, transport: r.get(3)?,
+                command_or_url: r.get(4)?, env_json: r.get(5)?, enabled: r.get(6)?, trusted: r.get(7)?,
+                status: r.get(8)?, tools_json: r.get(9)?, created_at: r.get(10)?, updated_at: r.get(11)?,
+            })
+        }).map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for row in rows { out.push(row.map_err(|e| e.to_string())?); }
+        Ok(out)
+    }
+
+    pub fn delete_mcp_server(&self, id: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM mcp_servers WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

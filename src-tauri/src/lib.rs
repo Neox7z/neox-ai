@@ -64,6 +64,12 @@ pub fn run() {
             commands::list_terminal_processes,
             commands::cancel_terminal,
             commands::run_terminal,
+            commands::delete_mcp_server,
+            commands::list_mcp_servers,
+            commands::save_mcp_server,
+            commands::get_agent_execution,
+            commands::list_agent_executions,
+            commands::save_agent_execution,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Neox AI");

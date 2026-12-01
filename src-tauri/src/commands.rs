@@ -418,3 +418,38 @@ pub async fn list_terminal_processes(
 ) -> Result<Vec<ProcessInfo>, String> {
     Ok(mgr.list_active().await)
 }
+
+
+// ---------- Agent executions & MCP ----------
+
+use crate::db::{AgentExecutionRow, McpServerRow};
+
+#[tauri::command]
+pub fn save_agent_execution(db: State<'_, Database>, row: AgentExecutionRow) -> Result<(), String> {
+    db.save_agent_execution(&row)
+}
+
+#[tauri::command]
+pub fn list_agent_executions(db: State<'_, Database>, limit: Option<i64>) -> Result<Vec<AgentExecutionRow>, String> {
+    db.list_agent_executions(limit.unwrap_or(50))
+}
+
+#[tauri::command]
+pub fn get_agent_execution(db: State<'_, Database>, id: String) -> Result<Option<AgentExecutionRow>, String> {
+    db.get_agent_execution(&id)
+}
+
+#[tauri::command]
+pub fn save_mcp_server(db: State<'_, Database>, row: McpServerRow) -> Result<(), String> {
+    db.save_mcp_server(&row)
+}
+
+#[tauri::command]
+pub fn list_mcp_servers(db: State<'_, Database>) -> Result<Vec<McpServerRow>, String> {
+    db.list_mcp_servers()
+}
+
+#[tauri::command]
+pub fn delete_mcp_server(db: State<'_, Database>, id: String) -> Result<(), String> {
+    db.delete_mcp_server(&id)
+}

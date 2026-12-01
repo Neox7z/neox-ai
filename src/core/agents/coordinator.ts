@@ -23,6 +23,8 @@ import type {
   MultiAgentEvent,
 } from "./types";
 import { DEFAULT_MULTI_AGENT_LIMITS } from "./types";
+import { publishAgentEvent } from "./eventBus";
+import { upsertExecution, appendEvent, getCancelFlag } from "./executionStore";
 
 export interface CoordinateRequest {
   input: string;
@@ -49,7 +51,10 @@ function emit(
   onEvent: CoordinateRequest["onEvent"],
   event: Omit<MultiAgentEvent, "at">
 ) {
-  onEvent?.({ ...event, at: new Date().toISOString() });
+  const full = { ...event, at: new Date().toISOString() };
+  onEvent?.(full);
+  publishAgentEvent(full);
+  appendEvent(event.taskId, full);
 }
 
 function isCancelled(signal?: { cancelled: boolean }) {
@@ -194,6 +199,11 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
     createdAt: now,
     conversationId: req.conversationId,
   };
+  upsertExecution(task);
+  // Wire cancel flag if not provided
+  if (!req.signal) {
+    req.signal = getCancelFlag(taskId);
+  }
 
   // --- Simple path ---
   if (looksSimple(req.input)) {
@@ -219,6 +229,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
     task.finishedAt = new Date().toISOString();
     task.finalReport = message.content;
     task.plan = "direct";
+    upsertExecution(task);
     return { task, message };
   }
 
