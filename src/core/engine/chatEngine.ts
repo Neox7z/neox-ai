@@ -1,0 +1,352 @@
+import type { Message, ProviderConfig, ExecutionMode } from "@/types";
+
+export interface ChatRequest {
+  conversationId: string;
+  messages: Message[];
+  mode: ExecutionMode;
+  modelId?: string;
+  providerId?: string;
+  providers: ProviderConfig[];
+  onStream?: (partial: string) => void;
+}
+
+/**
+ * Core chat engine.
+ * In production this talks to the Tauri backend which holds API keys securely
+ * and routes through the provider manager.
+ * For now we implement a client-side fallback that works when the user has
+ * configured a provider with a key stored in the encrypted store.
+ */
+export async function sendChatMessage(req: ChatRequest): Promise<Message> {
+  const { messages, mode, modelId, providerId, providers, onStream } = req;
+
+  // Find provider
+  let provider = providers.find((p) => p.id === providerId && p.enabled);
+  if (!provider) {
+    provider = providers.find((p) => p.isDefault && p.enabled);
+  }
+  if (!provider) {
+    provider = providers.find((p) => p.enabled && p.status === "connected");
+  }
+
+  if (!provider) {
+    throw new Error(
+      "No enabled provider found. Open Settings → Providers and add an API key."
+    );
+  }
+
+  // Resolve model
+  const model =
+    provider.models.find((m) => m.id === modelId) ||
+    provider.models[0];
+
+  if (!model) {
+    throw new Error(
+      `Provider "${provider.name}" has no models configured. Add models in Settings.`
+    );
+  }
+
+  // Build system prompt according to mode
+  const systemPrompt = buildSystemPrompt(mode);
+
+  // Call the appropriate provider
+  const start = Date.now();
+  let content = "";
+  let inputTokens = 0;
+  let outputTokens = 0;
+
+  try {
+    if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek") {
+      const result = await callOpenAICompatible({
+        baseUrl: provider.baseUrl || getDefaultBaseUrl(provider.providerId),
+        apiKey: await resolveApiKey(provider),
+        model: model.id,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
+        ],
+        stream: !!req.onStream,
+        onStream,
+      });
+      content = result.content;
+      inputTokens = result.inputTokens;
+      outputTokens = result.outputTokens;
+    } else if (provider.providerId === "anthropic") {
+      const result = await callAnthropic({
+        apiKey: await resolveApiKey(provider),
+        model: model.id,
+        system: systemPrompt,
+        messages: messages.map((m) => ({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: m.content,
+        })),
+        stream: !!req.onStream,
+        onStream,
+      });
+      content = result.content;
+      inputTokens = result.inputTokens;
+      outputTokens = result.outputTokens;
+    } else if (provider.providerId === "ollama") {
+      const result = await callOllama({
+        baseUrl: provider.baseUrl || "http://localhost:11434",
+        model: model.id,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...messages.map((m) => ({ role: m.role, content: m.content })),
+        ],
+        onStream,
+      });
+      content = result.content;
+    } else {
+      throw new Error(`Provider type "${provider.providerId}" is not yet implemented in the client engine.`);
+    }
+  } catch (err) {
+    throw err;
+  }
+
+  return {
+    id: crypto.randomUUID(),
+    conversationId: req.conversationId,
+    role: "assistant",
+    content,
+    modelId: model.id,
+    providerId: provider.id,
+    tokens: { input: inputTokens, output: outputTokens },
+    latencyMs: Date.now() - start,
+    createdAt: new Date().toISOString(),
+    status: "complete",
+  };
+}
+
+function buildSystemPrompt(mode: ExecutionMode): string {
+  const base = `You are Neox AI, a powerful AI agent workstation assistant.
+Be precise, helpful and honest. Prefer structured answers when appropriate.
+Never invent tool results or claim to have executed actions you did not.`;
+
+  const modePrompts: Record<ExecutionMode, string> = {
+    fast: "Respond concisely and quickly. Prefer short answers.",
+    balanced: "Balance depth and brevity. Be clear and useful.",
+    reasoning: "Think step by step. Show your reasoning before the final answer.",
+    coding: "Focus on correct, idiomatic code. Explain only non-obvious parts.",
+    research: "Gather and synthesize information carefully. State confidence and sources when possible.",
+    "multi-agent": "You may plan and describe how specialized agents would collaborate. Be explicit about roles.",
+    local: "You are running in local-model mode. Keep responses efficient.",
+    custom: base,
+  };
+
+  return `${base}\n\nMode: ${mode}\n${modePrompts[mode] || ""}`;
+}
+
+function getDefaultBaseUrl(providerId: string): string {
+  switch (providerId) {
+    case "openai":
+      return "https://api.openai.com/v1";
+    case "openrouter":
+      return "https://openrouter.ai/api/v1";
+    case "groq":
+      return "https://api.groq.com/openai/v1";
+    case "deepseek":
+      return "https://api.deepseek.com";
+    default:
+      return "https://api.openai.com/v1";
+  }
+}
+
+async function resolveApiKey(provider: ProviderConfig): Promise<string> {
+  const { resolveApiKey: resolve } = await import("@/lib/persistence");
+  const key = await resolve(provider.id);
+  if (!key) {
+    throw new Error(
+      `API key for provider "${provider.name}" is not available in secure storage. ` +
+        `Configure it in Settings → Providers.`
+    );
+  }
+  return key;
+}
+
+interface OpenAICompatibleResult {
+  content: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+async function callOpenAICompatible(opts: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  messages: { role: string; content: string }[];
+  stream: boolean;
+  onStream?: (p: string) => void;
+}): Promise<OpenAICompatibleResult> {
+  const res = await fetch(`${opts.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: opts.model,
+      messages: opts.messages,
+      stream: opts.stream,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Provider error ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  if (opts.stream && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = "";
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const data = trimmed.slice(5).trim();
+        if (data === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(data);
+          const delta = parsed.choices?.[0]?.delta?.content;
+          if (delta) {
+            full += delta;
+            opts.onStream?.(full);
+          }
+        } catch {
+          // ignore parse errors on partial chunks
+        }
+      }
+    }
+    return { content: full, inputTokens: 0, outputTokens: 0 };
+  }
+
+  const json = await res.json();
+  return {
+    content: json.choices?.[0]?.message?.content || "",
+    inputTokens: json.usage?.prompt_tokens || 0,
+    outputTokens: json.usage?.completion_tokens || 0,
+  };
+}
+
+async function callAnthropic(opts: {
+  apiKey: string;
+  model: string;
+  system: string;
+  messages: { role: string; content: string }[];
+  stream: boolean;
+  onStream?: (p: string) => void;
+}): Promise<OpenAICompatibleResult> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": opts.apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: opts.model,
+      system: opts.system,
+      messages: opts.messages,
+      max_tokens: 4096,
+      stream: opts.stream,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Anthropic error ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  if (opts.stream && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = "";
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const data = trimmed.slice(5).trim();
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.type === "content_block_delta" && parsed.delta?.text) {
+            full += parsed.delta.text;
+            opts.onStream?.(full);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return { content: full, inputTokens: 0, outputTokens: 0 };
+  }
+
+  const json = await res.json();
+  const content = json.content?.[0]?.text || "";
+  return {
+    content,
+    inputTokens: json.usage?.input_tokens || 0,
+    outputTokens: json.usage?.output_tokens || 0,
+  };
+}
+
+async function callOllama(opts: {
+  baseUrl: string;
+  model: string;
+  messages: { role: string; content: string }[];
+  onStream?: (p: string) => void;
+}): Promise<{ content: string }> {
+  const res = await fetch(`${opts.baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: opts.model,
+      messages: opts.messages,
+      stream: !!opts.onStream,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Ollama error ${res.status}: is the server running?`);
+  }
+
+  if (opts.onStream && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value);
+      for (const line of chunk.split("\n").filter(Boolean)) {
+        try {
+          const parsed = JSON.parse(line);
+          if (parsed.message?.content) {
+            full += parsed.message.content;
+            opts.onStream(full);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return { content: full };
+  }
+
+  const json = await res.json();
+  return { content: json.message?.content || "" };
+}

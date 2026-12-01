@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-surface-800;
+  }
+
+  body {
+    @apply bg-surface-950 text-surface-100;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-surface-700 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-surface-600;
+  }
+}
+
+@layer components {
+  .neox-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .neox-btn-primary {
+    @apply neox-btn bg-neox-600 text-white hover:bg-neox-500;
+  }
+
+  .neox-btn-ghost {
+    @apply neox-btn bg-transparent hover:bg-surface-800 text-surface-300 hover:text-surface-100;
+  }
+
+  .neox-btn-danger {
+    @apply neox-btn bg-red-600/20 text-red-400 hover:bg-red-600/30;
+  }
+
+  .neox-input {
+    @apply w-full rounded-lg border border-surface-700 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder:text-surface-500 focus:border-neox-500 focus:outline-none focus:ring-1 focus:ring-neox-500;
+  }
+
+  .neox-card {
+    @apply rounded-xl border border-surface-800 bg-surface-900/60 backdrop-blur-sm;
+  }
+
+  .neox-sidebar-item {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-surface-400 transition-colors hover:bg-surface-800 hover:text-surface-100;
+  }
+
+  .neox-sidebar-item-active {
+    @apply bg-surface-800 text-surface-100;
+  }
+}
