@@ -166,6 +166,8 @@ export function bootstrapBuiltinSkills(): SkillDefinition[] {
     id: uuid(),
     enabled: true,
     isBuiltin: true,
+    createdAt: now,
+    updatedAt: now,
     ...partial,
   });
 

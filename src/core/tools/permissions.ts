@@ -19,13 +19,6 @@ interface ProfileConfig {
   maxRiskWithoutConfirm: ToolRisk;
 }
 
-const RISK_ORDER: ToolRisk[] = ["low", "medium", "high", "critical"];
-
-function riskAtMost(max: ToolRisk): Set<ToolRisk> {
-  const idx = RISK_ORDER.indexOf(max);
-  return new Set(RISK_ORDER.slice(0, idx + 1));
-}
-
 const PROFILES: Record<PermissionProfileId, ProfileConfig> = {
   "read-only": {
     allowed: new Set(["fs.read", "network.http", "git.read"]),

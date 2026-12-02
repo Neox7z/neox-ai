@@ -10,7 +10,7 @@ interface ModelSelectorProps {
 export function ModelSelector({
   conversationId,
   currentModelId,
-  currentProviderId,
+  currentProviderId: _currentProviderId,
 }: ModelSelectorProps) {
   const providers = useAppStore((s) => s.providers);
   const updateConversation = useAppStore((s) => s.updateConversation);

@@ -14,7 +14,6 @@ export function AgentsView() {
   const settings = useAppStore((s) => s.settings);
   const addConversation = useAppStore((s) => s.addConversation);
   const setActiveConversationId = useAppStore((s) => s.setActiveConversationId);
-  const setActiveView = useAppStore((s) => s.setActiveView);
   const updateConversation = useAppStore((s) => s.updateConversation);
 
   const [runningId, setRunningId] = useState<string | null>(null);

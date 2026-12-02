@@ -298,7 +298,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
       status: "pending" as const,
       dependsOn: (s.dependsOnIndexes || [])
         .filter((j) => j >= 0 && j < i)
-        .map((j) => ""), // filled below
+        .map(() => ""), // filled below
     };
   });
   // Fix dependsOn to ids

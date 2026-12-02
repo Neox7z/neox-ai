@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Square, Paperclip, ChevronDown, Loader2 } from "lucide-react";
+import { Send, Square, Paperclip } from "lucide-react";
 import { useAppStore } from "@/stores/appStore";
 import { ModelSelector } from "@/components/providers/ModelSelector";
 import { MessageList } from "./MessageList";
 import { sendChatMessage } from "@/core/engine/chatEngine";
-import type { Message, ExecutionMode } from "@/types";
+import type { Message, ExecutionMode, Conversation } from "@/types";
 
 const MODES: { id: ExecutionMode; label: string }[] = [
   { id: "fast", label: "Fast" },
@@ -39,15 +39,17 @@ export function ChatView() {
     }
   }, [input]);
 
-  const ensureConversation = () => {
+  const ensureConversation = (): Conversation => {
     if (conversation) return conversation;
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    const newConv = {
+    const newConv: Conversation = {
       id,
       title: "New conversation",
       mode,
-      messages: [] as Message[],
+      messages: [],
+      modelId: settings.defaultModelId,
+      providerId: settings.defaultProviderId,
       createdAt: now,
       updatedAt: now,
     };

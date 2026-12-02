@@ -1,5 +1,5 @@
 import { useAppStore } from "@/stores/appStore";
-import type { ExecutionMode, PermissionProfile } from "@/types";
+import type { ExecutionMode } from "@/types";
 
 export function GeneralPanel() {
   const settings = useAppStore((s) => s.settings);
