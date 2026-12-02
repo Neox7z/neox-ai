@@ -103,7 +103,7 @@ mod tests {
         db.upsert_provider(&p).unwrap();
         let list = db.list_providers().unwrap();
         assert_eq!(list.len(), 1);
-        assert!(list[0].models_json.unwrap().contains("gpt-4o"));
+        assert!(list[0].models_json.as_ref().unwrap().contains("gpt-4o"));
         // Ensure no accidental key field exists in the row type
         db.delete_provider("prov1").unwrap();
         assert!(db.list_providers().unwrap().is_empty());
