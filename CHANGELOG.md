@@ -1,33 +1,21 @@
 # Changelog
 
-## [0.1.5] — stabilization notes
+## [0.1.5] — Compiled and Verified (2026-12-01)
 
-### Fixed
-- Multi-agent `looksSimple` keyword detection on short prompts
-- Async load of executions in AgentsView
-- Added safe `scripts/mock-mcp-server.mjs` for MCP protocol tests
+### CI/CD
+- GitHub Actions multi-platform matrix: Linux, Windows, macOS
+- Run #9–#10: TypeScript, cargo check, cargo test, frontend build, Tauri build — **all green**
+- Artifacts produced for Ubuntu, Windows, and macOS
 
-### Verified offline
-- Mock MCP JSON-RPC cycle
-- Trust lifecycle rules
-- IPC handler registration consistency
+### Fixed (CI stabilization)
+- TypeScript unused locals/imports; Conversation modelId/providerId on create
+- SkillDefinition createdAt/updatedAt; vite CSS module declaration
+- Rust E0502 borrow in MCP buffer drain; E0507 move in db tests
+- npm cache step removed (no package-lock yet); action pin versions
 
-## [0.1.5] — 2026-12-01
-
-### Added
-- Execution store → Tauri IPC → SQLite persistence (debounced + terminal flush)
-- Recovery of executions on load; interrupted runs marked failed (no auto-resume)
-- MCP stdio bridge in Rust (JSON-RPC initialize, tools/list, tools/call)
-- IPC: mcp_start, mcp_stop, mcp_list_sessions, mcp_call_tool
-- Settings → MCP Servers panel (trust-first UI)
-
-### Changed
-- loadExecutionsFromStorage is async and prefers SQLite
-
-### Known limits
-- cargo/tauri build blocked in CI sandbox (registry 502)
-- MCP process spawn only inside desktop Tauri
-
+### Added earlier in 0.1.5
+- Execution store → SQLite; MCP stdio bridge; MCP Settings panel
+- Mock MCP server (`scripts/mock-mcp-server.mjs`)
 
 ## [0.1.4] — 2026-12-01
 

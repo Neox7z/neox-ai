@@ -1,39 +1,36 @@
 # Neox AI — STATUS
 
 **Version:** 0.1.5  
+**Status:** **Compiled and Verified** (GitHub Actions run #9–#10)  
 **Date:** 2026-12-01  
-**Branch:** `ci/remote-build-setup`
+**Branch:** `main`
 
-## CI/CD
+## CI/CD — Official
 
-| Item | Status |
-|------|--------|
-| GitHub Actions workflow | Configured (`.github/workflows/build.yml`) |
-| TypeScript check | **PASS** (run #9) |
-| Rust `cargo check` | **PASS** (run #9) |
-| Rust tests | **PASS** (run #9) |
-| Frontend build | **PASS** (run #9) |
-| Tauri build (Linux) | **PASS** (run #9) |
-| Multi-platform matrix | Linux + Windows + macOS (enabled) |
+| Platform | TypeScript | cargo check | cargo test | Frontend build | Tauri build | Artifacts |
+|----------|------------|-------------|------------|----------------|-------------|-----------|
+| Linux (ubuntu-latest) | PASS | PASS | PASS | PASS | PASS | yes |
+| Windows (windows-latest) | PASS | PASS | PASS | PASS | PASS | yes |
+| macOS (macos-latest) | PASS | PASS | PASS | PASS | PASS | yes |
 
-GitHub Actions is the source of truth for compilation. The project **v0.1.5** has compiled successfully end-to-end on `ubuntu-latest`.
+Workflow: `.github/workflows/build.yml` (matrix + `workflow_dispatch`)
 
-## Features in tree
+## Features
 
-- Multi-provider chat, keyring secrets, SQLite persistence
-- Tool Engine (files, HTTP SSRF-safe, terminal)
-- Multi-agent coordinator + execution store + UI monitor
-- MCP stdio bridge (trust-first) + Settings MCP panel
-- Mock MCP server for protocol tests (`scripts/mock-mcp-server.mjs`)
+- Multi-provider chat, OS keyring secrets, SQLite persistence
+- Tool Engine (files, SSRF-safe HTTP, terminal)
+- Multi-agent coordinator, execution store, live UI monitor
+- MCP stdio (trust-first) + Settings panel
+- Mock MCP server: `scripts/mock-mcp-server.mjs`
 
-## Known notes
+## Next (Phase 2)
 
-- Icons `icon.icns` / `icon.ico` may be empty placeholders
+1. Install and run the app from CI artifacts on a real device
+2. Configure a live AI provider / model
+3. UI polish and real-world validation
+
+## Notes
+
+- Placeholder icons (`icon.icns` / `icon.ico`) may be empty
 - No `package-lock.json` yet (CI uses `npm install`)
-- API keys must never be committed; use OS keyring at runtime
-
-## Next priorities
-
-1. Download multi-OS artifacts from Actions once matrix runs complete
-2. Optional: generate and commit `package-lock.json`
-3. Merge `ci/remote-build-setup` → `main` when authorized
+- Never commit API keys
