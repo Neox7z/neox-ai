@@ -72,6 +72,14 @@ const PROVIDER_PRESETS: {
       { id: "qwen2.5-coder", name: "Qwen2.5 Coder", providerId: "ollama", capabilities: ["chat", "coding", "streaming"], isLocal: true },
     ],
   },
+  {
+    id: "custom",
+    name: "Custom (OpenAI-compatible)",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModels: [
+      { id: "default", name: "Default model", providerId: "custom", capabilities: ["chat", "tools", "streaming"] },
+    ],
+  },
 ];
 
 export function ProvidersPanel() {

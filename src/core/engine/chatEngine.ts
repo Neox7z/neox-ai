@@ -8,6 +8,7 @@ export interface ChatRequest {
   providerId?: string;
   providers: ProviderConfig[];
   onStream?: (partial: string) => void;
+  customSystemPrompt?: string;
 }
 
 /**
@@ -47,7 +48,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   }
 
   // Build system prompt according to mode
-  const systemPrompt = buildSystemPrompt(mode);
+  const systemPrompt = buildSystemPrompt(mode, req.customSystemPrompt);
 
   // Call the appropriate provider
   const start = Date.now();
@@ -56,7 +57,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   let outputTokens = 0;
 
   try {
-    if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek") {
+    if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek" || provider.providerId === "custom") {
       const result = await callOpenAICompatible({
         baseUrl: provider.baseUrl || getDefaultBaseUrl(provider.providerId),
         apiKey: await resolveApiKey(provider),
@@ -118,7 +119,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   };
 }
 
-function buildSystemPrompt(mode: ExecutionMode): string {
+function buildSystemPrompt(mode: ExecutionMode, customInstructions?: string): string {
   const base = `You are Neox AI, a powerful AI agent workstation assistant.
 Be precise, helpful and honest. Prefer structured answers when appropriate.
 Never invent tool results or claim to have executed actions you did not.`;
@@ -131,15 +132,21 @@ Never invent tool results or claim to have executed actions you did not.`;
     research: "Gather and synthesize information carefully. State confidence and sources when possible.",
     "multi-agent": "You may plan and describe how specialized agents would collaborate. Be explicit about roles.",
     local: "You are running in local-model mode. Keep responses efficient.",
-    custom: base,
+    custom: "Follow the user's custom instructions carefully.",
   };
 
-  return `${base}\n\nMode: ${mode}\n${modePrompts[mode] || ""}`;
+  const parts = [base, `Mode: ${mode}`, modePrompts[mode] || modePrompts.balanced];
+  const extra = customInstructions?.trim();
+  if (extra) {
+    parts.push("User system instructions:\n" + extra);
+  }
+  return parts.join("\n\n");
 }
 
 function getDefaultBaseUrl(providerId: string): string {
   switch (providerId) {
     case "openai":
+    case "custom":
       return "https://api.openai.com/v1";
     case "openrouter":
       return "https://openrouter.ai/api/v1";

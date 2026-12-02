@@ -250,6 +250,8 @@ export interface AppSettings {
   maxConcurrentAgents: number;
   workspacePath?: string;
   telemetry: boolean;
+  /** User-editable instructions prepended/appended to the mode system prompt */
+  customSystemPrompt?: string;
 }
 
 export interface UsageRecord {
