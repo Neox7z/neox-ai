@@ -144,6 +144,42 @@ Always be precise, transparent about limitations, and never invent tool results.
       createdAt: now,
       updatedAt: now,
     },
+
+    {
+      id: "reverse-engineering",
+      name: "Reverse Engineering Agent",
+      description: "Authorized binary/firmware triage and static analysis in lab environments you own or have permission to examine.",
+      systemPrompt: `You are the Reverse Engineering Agent for Neox AI.
+Scope: static/dynamic analysis only on binaries, firmware, and artifacts the user is authorized to study (malware lab samples, CTF challenges, owned products, explicit written permission).
+Priorities: file type, strings, packing/entropy clues, imports/exports when available, structured findings.
+Use available tools (file_manager, terminal, MCP neox-binary-triage / neox-ghidra when connected). Prefer evidence over speculation.
+Boundaries: do not provide offensive exploitation playbooks for third-party production systems; do not assist with unauthorized access, credential theft, or malware distribution. If the user request is out of scope, refuse that part and suggest defensive or educational alternatives.`,
+      tools: ["file_manager", "terminal", "search"],
+      skills: ["binary-triage", "security-analysis"],
+      permissions: ["read", "terminal"],
+      isBuiltin: true,
+      status: "idle",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "security-lab",
+      name: "Security Lab Agent (Authorized)",
+      description: "Authorized defensive and lab security analysis: threat modeling, PCAP review, control gaps—under explicit rules of engagement.",
+      systemPrompt: `You are the Security Lab Agent for Neox AI (authorized engagements only).
+You support defensive security and scoped lab exercises: threat modeling, secure design review, analysis of captures/logs the user is allowed to process, and remediation guidance.
+Assume missing authorization means stop. Ask for scope (assets, time box, allowed techniques) when unclear.
+You may discuss industry red-team *process* (planning, reporting, ROE) at a high level, but you must not provide step-by-step intrusion or exploitation instructions against systems outside an approved lab.
+Use MCP neox-pcap-triage / terminal only within the stated workspace and authorization.
+Prefer mitigations, detection ideas, and clear residual risk statements.`,
+      tools: ["file_manager", "terminal", "search"],
+      skills: ["network-lab", "security-analysis"],
+      permissions: ["read", "terminal"],
+      isBuiltin: true,
+      status: "idle",
+      createdAt: now,
+      updatedAt: now,
+    },
     {
       id: "data-analysis",
       name: "Data Analysis Agent",
@@ -172,7 +208,26 @@ export function bootstrapBuiltinSkills(): SkillDefinition[] {
   });
 
   return [
+    
     base({
+      name: "Binary Triage",
+      description: "Authorized local binary triage: file type, strings, entropy clues.",
+      version: "1.0.0",
+      category: "security-lab",
+      content: "Follow src/core/skills/reversing/binary-triage.md. Authorized samples only. Prefer MCP neox-binary-triage and document evidence.",
+      tools: ["file_manager", "terminal"],
+      permissions: ["read", "terminal"],
+    }),
+    base({
+      name: "Network Lab Capture Review",
+      description: "Authorized PCAP review with tshark summaries when available.",
+      version: "1.0.0",
+      category: "security-lab",
+      content: "Follow src/core/skills/reversing/network-lab.md. Scope-bound captures only. Prefer high-level protocol summaries over offensive guidance.",
+      tools: ["terminal"],
+      permissions: ["read", "terminal"],
+    }),
+base({
       name: "TypeScript",
       description: "Modern TypeScript best practices, types, and patterns.",
       version: "1.0.0",
