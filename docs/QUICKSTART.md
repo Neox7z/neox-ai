@@ -1,62 +1,76 @@
 # Neox AI — Quick Start (Providers & System Prompt)
 
-After installing a build from GitHub Actions artifacts, use these steps to connect a model.
+After installing a build from GitHub Actions artifacts, use these steps to connect models.
 
-## 1. Open Settings → Providers
+## Configurando múltiples motores de IA
 
-1. Launch Neox AI.
-2. Go to **Settings** → **Providers**.
-3. Click **Add Provider**.
+Neox permite **varios proveedores a la vez**. Cada uno tiene su propio `id`, API key y Base URL. En el chat eliges el modelo (y con él el motor) según la tarea.
 
-## 2. Option A — Local model (Ollama)
+Recomendación de configuración simultánea:
 
-1. Install [Ollama](https://ollama.com) and pull a model, e.g.:
-   ```bash
-   ollama pull llama3.2
-   ```
-2. In Neox, choose preset **Ollama (Local)**.
-3. Base URL (default): `http://localhost:11434`  
-   Change it only if Ollama listens elsewhere.
-4. No API key is required for local Ollama.
-5. Click **Add Provider**, then select the model in the chat model selector.
+| Motor | Preset en la UI | Base URL | API Key |
+|-------|-----------------|----------|---------|
+| **DeepSeek** | DeepSeek | `https://api.deepseek.com/v1` | Key de pago DeepSeek |
+| **OpenRouter** | OpenRouter | `https://openrouter.ai/api/v1` | Key (incluye modelos `:free`) |
+| **Ollama** (local) | Ollama (Local) | `http://localhost:11434` (nativo) o `http://localhost:11434/v1` si usas el preset **Custom** OpenAI-compatible | No requiere |
 
-## 3. Option B — Custom OpenAI-compatible endpoint
+### Pasos para dejar los tres activos
 
-Works for gateways and third-party APIs that expose `/v1/chat/completions` (examples: some DeepSeek deployments, OpenRouter-style proxies, self-hosted vLLM/LiteLLM).
+1. Abre **Settings → Providers**.
+2. **DeepSeek**
+   - Add Provider → preset **DeepSeek**
+   - Base URL: `https://api.deepseek.com/v1` (si el campo viene vacío o incompleto, complétalo)
+   - Pega tu API key de DeepSeek → **Add Provider**
+3. **OpenRouter**
+   - Add Provider → preset **OpenRouter**
+   - Base URL: `https://openrouter.ai/api/v1`
+   - Pega tu API key de OpenRouter → **Add Provider**
+   - Para modelos gratis en OpenRouter, usa ids con sufijo `:free` según el catálogo de OpenRouter
+4. **Ollama**
+   - Instala Ollama y descarga un modelo, por ejemplo:
+     ```bash
+     ollama pull llama3.2
+     ```
+   - Add Provider → preset **Ollama (Local)**
+   - Base URL por defecto: `http://localhost:11434`
+   - Sin API key → **Add Provider**
+5. En **Chat**, usa el **selector de modelos**: verás modelos de todos los proveedores habilitados y puedes cambiar por mensaje/tarea.
 
-1. Choose preset **Custom (OpenAI-compatible)** (or **OpenAI** / **DeepSeek** / **OpenRouter** if you prefer a named preset).
-2. Set **Base URL** to your endpoint root, e.g.:
-   - DeepSeek official-style: `https://api.deepseek.com`
-   - OpenRouter: `https://openrouter.ai/api/v1`
-   - Local OpenAI-compatible server: `http://127.0.0.1:8000/v1`
-3. Paste your **API Key** (stored in the OS keyring via Tauri, not in plain project files).
-4. Add the provider. Ensure at least one model id matches what the server expects (you can adjust models in the provider entry if the UI allows).
+Las keys se guardan en el **keyring del sistema** (Tauri), no en texto plano del proyecto.
 
-## 4. Custom system instructions
+## Opción — Endpoint 100% personalizado
 
-1. Go to **Settings** → **General**.
-2. Find **Custom system instructions**.
-3. Enter text that will be **appended** to Neox’s mode-based system prompt for chat (e.g. preferred technical style, authorized lab scope, output format).
-4. Save is automatic with app settings persistence.
+1. Preset **Custom (OpenAI-compatible)**
+2. Base URL de tu gateway (debe exponer `/chat/completions` estilo OpenAI)
+3. API key si el servidor la exige
+4. Ajusta el model id al que exponga tu servidor
 
-You are responsible for the instructions and the endpoints you configure. Use only systems and data you are authorized to work with.
+## Custom system instructions
 
-## 5. Chat
+1. **Settings → General → Custom system instructions**
+2. Texto opcional que se **añade** al system prompt del modo (Fast / Coding / Research / …)
+3. Úsalo para estilo técnico, formato de salida o alcance de trabajo **autorizado**
+4. La persistencia es automática con los settings de la app
 
-1. Open **Chat**.
-2. Pick the provider/model in the selector.
-3. Optionally set mode (Fast / Coding / Research / …).
-4. Send a message.
+Eres responsable de las instrucciones y de los endpoints que configures. Trabaja solo sobre sistemas y datos para los que tengas autorización.
+
+## Chat
+
+1. Abre **Chat**
+2. Elige proveedor/modelo en el selector
+3. Opcional: cambia el modo (Fast, Coding, Research, Multi-Agent, …)
+4. Envía el mensaje
 
 ## Troubleshooting
 
-| Symptom | Check |
-|---------|--------|
-| “No enabled provider” | Add a provider and ensure it is enabled |
-| API key error | Re-add key in Providers; keyring must be available on the OS |
-| Connection failed | Base URL, network, CORS (browser-only), or Ollama not running |
-| Wrong model name | Model id must exist on the server |
+| Síntoma | Revisar |
+|---------|---------|
+| “No enabled provider” | Añade al menos un provider y déjalo enabled |
+| Error de API key | Vuelve a guardar la key en Providers; el keyring del OS debe estar disponible |
+| Connection failed | Base URL, red, o Ollama no está en ejecución |
+| Modelo incorrecto | El model id debe existir en ese servidor |
+| OpenRouter free | Usa el id exacto del modelo gratuito en el catálogo OR |
 
 ## Artifacts
 
-Download platform builds from the GitHub Actions run artifacts (Linux / Windows / macOS) for the `main` or `ci/remote-build-setup` branch.
+Descarga builds de **Actions** (Linux / Windows / macOS) desde las ramas `main` o `ci/remote-build-setup`.

@@ -31,7 +31,7 @@ const PROVIDER_PRESETS: {
   {
     id: "deepseek",
     name: "DeepSeek",
-    baseUrl: "https://api.deepseek.com",
+    baseUrl: "https://api.deepseek.com/v1",
     defaultModels: [
       { id: "deepseek-chat", name: "DeepSeek Chat", providerId: "deepseek", capabilities: ["chat", "tools", "streaming"], contextWindow: 64000 },
       { id: "deepseek-reasoner", name: "DeepSeek Reasoner", providerId: "deepseek", capabilities: ["chat", "reasoning", "streaming"], contextWindow: 64000 },
@@ -184,7 +184,7 @@ export function ProvidersPanel() {
         <div>
           <h2 className="text-base font-medium">Providers & Models</h2>
           <p className="mt-1 text-sm text-surface-400">
-            Add AI providers and manage API keys. Keys are kept in memory for this session;
+            Add multiple AI providers at once (DeepSeek, OpenRouter, Ollama, custom). Switch models per chat. Keys stay in the OS keyring;
             production builds use OS-level secure storage via Tauri.
           </p>
         </div>

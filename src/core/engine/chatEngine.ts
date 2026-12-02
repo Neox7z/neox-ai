@@ -153,7 +153,7 @@ function getDefaultBaseUrl(providerId: string): string {
     case "groq":
       return "https://api.groq.com/openai/v1";
     case "deepseek":
-      return "https://api.deepseek.com";
+      return "https://api.deepseek.com/v1";
     default:
       return "https://api.openai.com/v1";
   }
