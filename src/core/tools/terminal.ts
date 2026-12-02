@@ -159,11 +159,13 @@ export const terminalTool: ToolExecutor = {
         },
       });
 
-      const ok = result.status === "completed" && (result.exit_code === 0 || result.exit_code === null);
+      const ok =
+        result.status === "completed" &&
+        (result.exit_code === 0 || result.exit_code === null);
       return {
         callId,
         toolId,
-        success: result.status === "completed" && result.exit_code === 0,
+        success: ok,
         output: {
           processId: result.process_id,
           status: result.status,

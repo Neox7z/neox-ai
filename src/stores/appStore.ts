@@ -10,7 +10,6 @@ import type {
   SkillDefinition,
   WorkflowDefinition,
   McpServerConfig,
-  ExecutionMode,
 } from "@/types";
 
 interface AppState {

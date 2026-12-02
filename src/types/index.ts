@@ -187,6 +187,8 @@ export interface SkillDefinition {
   permissions: string[];
   enabled: boolean;
   isBuiltin: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface WorkflowDefinition {
