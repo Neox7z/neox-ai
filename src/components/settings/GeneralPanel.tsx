@@ -77,6 +77,23 @@ export function GeneralPanel() {
           />
           Auto-save conversations
         </label>
+
+        <div>
+          <label className="mb-1.5 block text-sm text-surface-300">
+            Custom system instructions
+          </label>
+          <p className="mb-1.5 text-xs text-surface-500">
+            Appended to every chat system prompt (e.g. developer / analysis mode preferences).
+          </p>
+          <textarea
+            value={settings.customSystemPrompt || ""}
+            onChange={(e) => updateSettings({ customSystemPrompt: e.target.value })}
+            rows={6}
+            placeholder="Optional. Example: Prefer technical depth, show assumptions, work only on authorized targets..."
+            className="neox-input font-mono text-sm"
+          />
+        </div>
+
       </div>
     </div>
   );

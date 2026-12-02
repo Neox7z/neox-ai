@@ -88,6 +88,7 @@ export function ChatView() {
         modelId: conv.modelId || settings.defaultModelId,
         providerId: conv.providerId || settings.defaultProviderId,
         providers,
+        customSystemPrompt: settings.customSystemPrompt,
         onStream: (partial) => {
           // Live update during streaming
           const withPartial = [

@@ -230,7 +230,7 @@ pub async fn test_provider_connection(
 
     match provider_type.as_str() {
         "ollama" => test_ollama(base_url.as_deref().unwrap_or("http://localhost:11434")).await,
-        "openai" | "openrouter" | "groq" | "deepseek" => {
+        "openai" | "openrouter" | "groq" | "deepseek" | "custom" => {
             test_openai_compatible(&provider_type, base_url.as_deref(), &api_key).await
         }
         "anthropic" => test_anthropic(&api_key).await,
