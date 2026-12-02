@@ -1,0 +1,76 @@
+name: Neox AI Remote Build
+
+on:
+  push:
+    branches: [ "ci/remote-build-setup", "main" ]
+  workflow_dispatch: # Permite ejecutarlo manualmente desde el iPhone
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          # package-lock.json may be absent; avoid hard-failing cache
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri Dependencies (Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libgtk-3-dev \
+            patchelf
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: TypeScript Check
+        run: npx tsc --noEmit
+
+      - name: Rust Check (Backend)
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+
+      - name: Rust Tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Frontend
+        run: npm run build
+
+      # Prefer npx tauri (devDependency) over cargo tauri (global CLI)
+      - name: Build Tauri App
+        run: npx tauri build
+        env:
+          # Linux CI often needs this for headless linkers
+          CI: true
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-failure-context
+          path: |
+            src-tauri/target/release/build/**/*.log
+          if-no-files-found: ignore
