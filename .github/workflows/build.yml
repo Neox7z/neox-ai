@@ -11,15 +11,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.1.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v4.0.2
         with:
           node-version: '20'
-          # package-lock.json may be absent; avoid hard-failing cache
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          # npm cache disabled: no package-lock.json in repo yet
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -68,7 +66,7 @@ jobs:
 
       - name: Upload build logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.3.3
         with:
           name: ci-failure-context
           path: |
