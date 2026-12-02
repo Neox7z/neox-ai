@@ -18,3 +18,9 @@ src-tauri/gen/
 *.key
 secrets/
 *.bak
+
+# SQLite / local data
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
