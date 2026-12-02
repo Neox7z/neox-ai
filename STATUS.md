@@ -1,28 +1,39 @@
-# Neox AI STATUS — stabilization of v0.1.5
+# Neox AI — STATUS
 
-**Version:** 0.1.5 (not bumped)  
+**Version:** 0.1.5  
 **Date:** 2026-12-01  
-**Push:** none
+**Branch:** `ci/remote-build-setup`
 
-## This session
+## CI/CD
 
-### Fixed
-- `looksSimple`: keyword-based complex detection (was skipped under 80 chars)
-- `AgentsView`: async `loadExecutionsFromStorage` via `void`
-- Added `scripts/mock-mcp-server.mjs` (safe echo MCP)
+| Item | Status |
+|------|--------|
+| GitHub Actions workflow | Configured (`.github/workflows/build.yml`) |
+| TypeScript check | **PASS** (run #9) |
+| Rust `cargo check` | **PASS** (run #9) |
+| Rust tests | **PASS** (run #9) |
+| Frontend build | **PASS** (run #9) |
+| Tauri build (Linux) | **PASS** (run #9) |
+| Multi-platform matrix | Linux + Windows + macOS (enabled) |
 
-### Verified (executed)
-| Check | Result |
-|-------|--------|
-| IPC handler alignment | PASS |
-| Mock MCP initialize/list/call | PASS |
-| MCP trust lifecycle (logic) | PASS |
-| Persistence recovery logic | PASS |
-| Multi-agent heuristics | PASS |
-| npm install / tsc / vite build | incomplete / blocked in env |
-| cargo check | blocked (registry 502) |
-| In-app Tauri MCP spawn | not run (no tauri dev) |
+GitHub Actions is the source of truth for compilation. The project **v0.1.5** has compiled successfully end-to-end on `ubuntu-latest`.
 
-## Criteria note
+## Features in tree
 
-Stabilization improved code quality and offline tests. Full frontend/Rust compile remains **environment-blocked**, so version stays **0.1.5**.
+- Multi-provider chat, keyring secrets, SQLite persistence
+- Tool Engine (files, HTTP SSRF-safe, terminal)
+- Multi-agent coordinator + execution store + UI monitor
+- MCP stdio bridge (trust-first) + Settings MCP panel
+- Mock MCP server for protocol tests (`scripts/mock-mcp-server.mjs`)
+
+## Known notes
+
+- Icons `icon.icns` / `icon.ico` may be empty placeholders
+- No `package-lock.json` yet (CI uses `npm install`)
+- API keys must never be committed; use OS keyring at runtime
+
+## Next priorities
+
+1. Download multi-OS artifacts from Actions once matrix runs complete
+2. Optional: generate and commit `package-lock.json`
+3. Merge `ci/remote-build-setup` → `main` when authorized
