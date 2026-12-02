@@ -148,7 +148,8 @@ impl McpManager {
                 let mut buf = lines_reader.lock().await;
                 buf.push(line);
                 if buf.len() > 500 {
-                    buf.drain(0..buf.len() - 400);
+                    let drain_len = buf.len() - 400;
+                    buf.drain(0..drain_len);
                 }
             }
         });
