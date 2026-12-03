@@ -22,6 +22,7 @@ jobs:
         uses: actions/setup-node@v4.0.2
         with:
           node-version: '20'
+          # npm cache disabled: repo has no package-lock.json yet
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
