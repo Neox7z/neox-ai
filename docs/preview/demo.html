@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Neox AI — UI Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            surface: {
+              950: '#07080c',
+              900: '#0c0e14',
+              850: '#11141c',
+              800: '#161a24',
+              700: '#1e2433',
+              600: '#2a3142',
+              500: '#3d465c',
+              400: '#8b93a7',
+              300: '#b4bcc9',
+              200: '#d7dbe3',
+            },
+            accent: {
+              DEFAULT: '#5b8cff',
+              dim: '#3d6fd6',
+              glow: '#7aa2ff',
+            },
+            neox: {
+              green: '#3dd68c',
+              amber: '#f5b942',
+              red: '#f07178',
+              purple: '#a78bfa',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #07080c; }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #2a3142; border-radius: 4px; }
+    .glow-dot { box-shadow: 0 0 8px currentColor; }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .animate-pulse-soft { animation: pulse-soft 1.4s ease-in-out infinite; }
+    @keyframes bar {
+      from { width: 0%; }
+      to { width: var(--w); }
+    }
+    .progress-fill { transition: width 0.6s ease; }
+    .msg-enter { animation: fadeUp 0.35s ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="font-sans text-surface-200 antialiased min-h-screen">
+  <div class="flex h-[100dvh] max-h-[100dvh] overflow-hidden">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="hidden md:flex w-64 shrink-0 flex-col border-r border-surface-700 bg-surface-900">
+      <div class="flex items-center gap-2 px-4 py-4 border-b border-surface-700">
+        <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-accent to-neox-purple flex items-center justify-center text-white font-bold text-sm">N</div>
+        <div>
+          <div class="text-sm font-semibold text-white tracking-tight">Neox AI</div>
+          <div class="text-[10px] text-surface-400 uppercase tracking-wider">v0.1.6 · workstation</div>
+        </div>
+      </div>
+      <div class="p-3">
+        <button class="w-full rounded-lg bg-accent/15 hover:bg-accent/25 text-accent-glow text-sm font-medium py-2 border border-accent/30 transition">
+          + Nueva conversación
+        </button>
+      </div>
+      <div class="px-3 text-[10px] uppercase tracking-wider text-surface-500 mb-1">Historial</div>
+      <nav class="flex-1 overflow-y-auto scroll-thin px-2 space-y-0.5">
+        <button class="w-full text-left rounded-lg px-3 py-2 text-sm bg-surface-800 text-white border border-surface-600">Triaje binario autorizado</button>
+        <button class="w-full text-left rounded-lg px-3 py-2 text-sm text-surface-400 hover:bg-surface-850 hover:text-surface-200">Refactor módulo MCP</button>
+        <button class="w-full text-left rounded-lg px-3 py-2 text-sm text-surface-400 hover:bg-surface-850 hover:text-surface-200">Plan multi-agente CI</button>
+        <button class="w-full text-left rounded-lg px-3 py-2 text-sm text-surface-400 hover:bg-surface-850 hover:text-surface-200">Ollama local smoke test</button>
+      </nav>
+      <div class="border-t border-surface-700 p-3 space-y-1">
+        <button class="w-full text-left text-xs text-surface-400 hover:text-white px-2 py-1.5 rounded">⚙ Settings</button>
+        <button class="w-full text-left text-xs text-surface-400 hover:text-white px-2 py-1.5 rounded">🛡 Permissions · assisted</button>
+        <div class="px-2 pt-1 text-[10px] text-surface-500">Dark · Lab-ready</div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="flex min-w-0 flex-1 flex-col bg-surface-950">
+      <!-- Top bar -->
+      <header class="flex items-center justify-between gap-2 border-b border-surface-700 bg-surface-900/80 px-3 py-2 backdrop-blur">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="btnSidebar" class="md:hidden rounded-lg p-2 text-surface-400 hover:bg-surface-800" aria-label="Menu">☰</button>
+          <div class="min-w-0">
+            <div class="truncate text-sm font-medium text-white">Triaje binario autorizado</div>
+            <div class="text-[11px] text-surface-500">modo coding · multi-provider</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnAgents" class="rounded-lg bg-neox-purple/20 border border-neox-purple/40 text-neox-purple text-xs font-medium px-3 py-1.5 hover:bg-neox-purple/30 transition">
+            Simular Agentes
+          </button>
+          <button id="btnMcp" class="rounded-lg bg-surface-800 border border-surface-600 text-surface-300 text-xs font-medium px-3 py-1.5 hover:border-accent/50 hover:text-accent-glow transition">
+            Abrir Panel MCP
+          </button>
+        </div>
+      </header>
+
+      <!-- Chat + optional execution panel -->
+      <div class="flex min-h-0 flex-1">
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div id="chat" class="flex-1 overflow-y-auto scroll-thin px-3 py-4 md:px-6 space-y-4">
+            <div class="msg-enter flex gap-3">
+              <div class="h-8 w-8 shrink-0 rounded-full bg-surface-700 flex items-center justify-center text-xs text-surface-300">Tú</div>
+              <div class="rounded-2xl rounded-tl-md bg-surface-800 border border-surface-700 px-4 py-3 text-sm max-w-xl">
+                Analiza este binario de lab (autorizado). Coordina Coding, Testing y Reversing para un informe estructurado.
+              </div>
+            </div>
+            <div class="msg-enter flex gap-3">
+              <div class="h-8 w-8 shrink-0 rounded-full bg-gradient-to-br from-accent to-neox-purple flex items-center justify-center text-xs text-white font-semibold">N</div>
+              <div class="rounded-2xl rounded-tr-md bg-surface-850 border border-surface-700 px-4 py-3 text-sm max-w-xl text-surface-200 leading-relaxed">
+                Listo. Usaré el <span class="text-accent-glow">Main Agent</span> para planificar y delegar a sub-agentes en entorno autorizado.
+                Pulsa <strong class="text-white">Simular Agentes</strong> para ver el ExecutionPanel en vivo (mock).
+              </div>
+            </div>
+          </div>
+
+          <!-- Composer -->
+          <div class="border-t border-surface-700 bg-surface-900 p-3 md:p-4">
+            <div class="mx-auto max-w-3xl rounded-2xl border border-surface-600 bg-surface-850 focus-within:border-accent/50 transition">
+              <textarea rows="2" placeholder="Escribe un mensaje… (preview UI)" class="w-full resize-none bg-transparent px-4 pt-3 text-sm text-surface-200 placeholder:text-surface-500 outline-none"></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
+                <div class="flex items-center gap-2 text-[11px] text-surface-500">
+                  <span class="rounded bg-surface-800 px-2 py-0.5 border border-surface-600">coding</span>
+                  <span class="hidden sm:inline">Enter para enviar · mock</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="relative">
+                    <select id="modelSelect" class="appearance-none rounded-lg bg-surface-800 border border-surface-600 text-xs text-surface-200 pl-3 pr-8 py-1.5 outline-none hover:border-accent/40">
+                      <option value="deepseek">DeepSeek · deepseek-chat</option>
+                      <option value="openrouter">OpenRouter · free</option>
+                      <option value="ollama">Ollama · llama3.2</option>
+                      <option value="custom">Custom · OpenAI-compatible</option>
+                    </select>
+                    <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-surface-500 text-[10px]">▼</span>
+                  </label>
+                  <button class="rounded-lg bg-accent hover:bg-accent-dim text-white text-xs font-medium px-3 py-1.5 transition">Enviar</button>
+                </div>
+              </div>
+            </div>
+            <p class="mt-2 text-center text-[10px] text-surface-500">Preview estática · sin backend · Neox AI v0.1.6</p>
+          </div>
+        </div>
+
+        <!-- Execution panel (hidden until simulate) -->
+        <aside id="execPanel" class="hidden w-full max-w-sm shrink-0 flex-col border-l border-surface-700 bg-surface-900 md:flex md:hidden">
+          <div class="flex items-center justify-between border-b border-surface-700 px-4 py-3">
+            <div>
+              <div class="text-sm font-semibold text-white">ExecutionPanel</div>
+              <div class="text-[11px] text-surface-500">multi-agent · live mock</div>
+            </div>
+            <button id="btnCloseExec" class="text-surface-400 hover:text-white text-sm">✕</button>
+          </div>
+          <div class="flex-1 overflow-y-auto scroll-thin p-4 space-y-4">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-surface-500 mb-1">Plan (Main Agent)</div>
+              <ol id="planList" class="text-xs text-surface-300 space-y-1 list-decimal list-inside"></ol>
+            </div>
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-surface-500 mb-2">Sub-agentes</div>
+              <div id="agentCards" class="space-y-2"></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-surface-500 mb-1">
+                <span>Progreso</span>
+                <span id="progressLabel">0%</span>
+              </div>
+              <div class="h-2 rounded-full bg-surface-800 overflow-hidden">
+                <div id="progressBar" class="progress-fill h-full rounded-full bg-gradient-to-r from-accent to-neox-green" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] uppercase tracking-wider text-surface-500 mb-1">Activity log</div>
+              <div id="activityLog" class="font-mono text-[11px] text-surface-400 space-y-1 max-h-40 overflow-y-auto scroll-thin"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile sidebar drawer -->
+  <div id="drawer" class="fixed inset-0 z-40 hidden md:hidden">
+    <div id="drawerBg" class="absolute inset-0 bg-black/60"></div>
+    <div class="absolute left-0 top-0 bottom-0 w-64 bg-surface-900 border-r border-surface-700 p-4">
+      <div class="text-sm font-semibold text-white mb-3">Neox AI</div>
+      <p class="text-xs text-surface-400 mb-2">Historial (mock)</p>
+      <div class="space-y-1 text-sm text-surface-300">
+        <div class="rounded-lg bg-surface-800 px-3 py-2">Triaje binario autorizado</div>
+        <div class="rounded-lg px-3 py-2 text-surface-400">Refactor módulo MCP</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCP floating panel -->
+  <div id="mcpModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div id="mcpBg" class="absolute inset-0 bg-black/70"></div>
+    <div class="relative w-full max-w-md rounded-2xl border border-surface-600 bg-surface-900 shadow-2xl shadow-black/50">
+      <div class="flex items-center justify-between border-b border-surface-700 px-4 py-3">
+        <div>
+          <div class="text-sm font-semibold text-white">MCP Servers</div>
+          <div class="text-[11px] text-surface-500">trust-first · stdio</div>
+        </div>
+        <button id="btnCloseMcp" class="text-surface-400 hover:text-white">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="rounded-xl border border-surface-700 bg-surface-850 p-3">
+          <div class="flex items-center justify-between">
+            <div class="text-sm text-white font-medium">neox-binary-triage</div>
+            <span class="text-[10px] text-neox-green flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-neox-green glow-dot"></span> connected</span>
+          </div>
+          <div class="mt-1 text-[11px] text-surface-500 font-mono">file_info · strings_sample · entropy_estimate</div>
+        </div>
+        <div class="rounded-xl border border-surface-700 bg-surface-850 p-3">
+          <div class="flex items-center justify-between">
+            <div class="text-sm text-white font-medium">neox-ghidra</div>
+            <span class="text-[10px] text-neox-amber">trusted · idle</span>
+          </div>
+          <div class="mt-1 text-[11px] text-surface-500 font-mono">ghidra_status · ghidra_analyze_file</div>
+        </div>
+        <div class="rounded-xl border border-surface-700 bg-surface-850 p-3">
+          <div class="flex items-center justify-between">
+            <div class="text-sm text-white font-medium">neox-pcap-triage</div>
+            <span class="text-[10px] text-surface-500">untrusted</span>
+          </div>
+          <div class="mt-1 text-[11px] text-surface-500 font-mono">tshark_status · pcap_summary</div>
+        </div>
+        <p class="text-[11px] text-surface-500">Mock visual. En la app real: Trust → Enable → Connect.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const agents = [
+      { id: 'coding', name: 'Coding Agent', skill: 'Implementar helpers de informe' },
+      { id: 'testing', name: 'Testing Agent', skill: 'Validar outputs de triage' },
+      { id: 'reversing', name: 'Reverse Engineering', skill: 'Strings / entropy / file type' },
+    ];
+    const plan = [
+      'Clasificar artefacto y alcance autorizado',
+      'Extraer strings y estimar entropía (MCP binary-triage)',
+      'Redactar hallazgos estructurados',
+    ];
+
+    const execPanel = document.getElementById('execPanel');
+    const agentCards = document.getElementById('agentCards');
+    const planList = document.getElementById('planList');
+    const activityLog = document.getElementById('activityLog');
+    const progressBar = document.getElementById('progressBar');
+    const progressLabel = document.getElementById('progressLabel');
+    const chat = document.getElementById('chat');
+
+    function statusColor(s) {
+      if (s === 'Completed') return 'text-neox-green';
+      if (s === 'Running') return 'text-accent-glow';
+      if (s === 'Pending') return 'text-surface-500';
+      return 'text-neox-amber';
+    }
+
+    function renderAgents(states) {
+      agentCards.innerHTML = agents.map((a, i) => {
+        const st = states[i];
+        return `<div class="rounded-xl border border-surface-700 bg-surface-850 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-white">${a.name}</div>
+            <span class="text-[10px] font-medium ${statusColor(st)} ${st==='Running'?'animate-pulse-soft':''}">${st}</span>
+          </div>
+          <div class="mt-1 text-[11px] text-surface-500">${a.skill}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function log(line) {
+      const div = document.createElement('div');
+      div.textContent = `› ${line}`;
+      activityLog.appendChild(div);
+      activityLog.scrollTop = activityLog.scrollHeight;
+    }
+
+    function setProgress(p) {
+      progressBar.style.width = p + '%';
+      progressLabel.textContent = p + '%';
+    }
+
+    function showExecPanel() {
+      execPanel.classList.remove('hidden');
+      execPanel.classList.add('flex');
+      // mobile: overlay full
+      if (window.innerWidth < 768) {
+        execPanel.classList.add('fixed', 'inset-0', 'z-30', 'max-w-none');
+      }
+    }
+
+    function hideExecPanel() {
+      execPanel.classList.add('hidden');
+      execPanel.classList.remove('flex', 'fixed', 'inset-0', 'z-30', 'max-w-none');
+    }
+
+    let running = false;
+    document.getElementById('btnAgents').addEventListener('click', async () => {
+      if (running) return;
+      running = true;
+      showExecPanel();
+      planList.innerHTML = plan.map(p => `<li>${p}</li>`).join('');
+      activityLog.innerHTML = '';
+      setProgress(0);
+      renderAgents(['Pending', 'Pending', 'Pending']);
+      log('Main Agent: generando plan…');
+      await wait(700);
+      log('Plan listo · 3 subtasks');
+      setProgress(10);
+
+      const states = ['Pending', 'Pending', 'Pending'];
+      for (let i = 0; i < agents.length; i++) {
+        states[i] = 'Running';
+        renderAgents(states);
+        log(`${agents[i].name}: Running`);
+        setProgress(15 + i * 25);
+        await wait(900 + i * 200);
+        states[i] = 'Completed';
+        renderAgents(states);
+        log(`${agents[i].name}: Completed`);
+        setProgress(40 + i * 20);
+      }
+      setProgress(100);
+      log('Main Agent: consolidando informe…');
+      await wait(600);
+      log('Ejecución completada (mock)');
+
+      const bubble = document.createElement('div');
+      bubble.className = 'msg-enter flex gap-3';
+      bubble.innerHTML = `
+        <div class="h-8 w-8 shrink-0 rounded-full bg-gradient-to-br from-accent to-neox-purple flex items-center justify-center text-xs text-white font-semibold">N</div>
+        <div class="rounded-2xl rounded-tr-md bg-surface-850 border border-surface-700 px-4 py-3 text-sm max-w-xl text-surface-200 leading-relaxed">
+          <strong class="text-white">Informe (simulado)</strong><br/>
+          • Coding: plantilla de informe lista<br/>
+          • Testing: checks de salida OK<br/>
+          • Reversing: strings/entropy mock completados<br/>
+          <span class="text-surface-500 text-xs">Preview UI — sin binario real analizado</span>
+        </div>`;
+      chat.appendChild(bubble);
+      chat.scrollTop = chat.scrollHeight;
+      running = false;
+    });
+
+    document.getElementById('btnCloseExec').addEventListener('click', hideExecPanel);
+
+    // MCP modal
+    const mcpModal = document.getElementById('mcpModal');
+    document.getElementById('btnMcp').addEventListener('click', () => {
+      mcpModal.classList.remove('hidden');
+      mcpModal.classList.add('flex');
+    });
+    function closeMcp() {
+      mcpModal.classList.add('hidden');
+      mcpModal.classList.remove('flex');
+    }
+    document.getElementById('btnCloseMcp').addEventListener('click', closeMcp);
+    document.getElementById('mcpBg').addEventListener('click', closeMcp);
+
+    // mobile drawer
+    const drawer = document.getElementById('drawer');
+    document.getElementById('btnSidebar').addEventListener('click', () => drawer.classList.remove('hidden'));
+    document.getElementById('drawerBg').addEventListener('click', () => drawer.classList.add('hidden'));
+
+    document.getElementById('modelSelect').addEventListener('change', (e) => {
+      log?.(); // no-op if panel closed
+      const note = document.createElement('div');
+      note.className = 'text-center text-[11px] text-surface-500';
+      note.textContent = 'Modelo activo (mock): ' + e.target.selectedOptions[0].text;
+      // subtle toast in composer area only — skip
+    });
+
+    function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+  </script>
+</body>
+</html>
