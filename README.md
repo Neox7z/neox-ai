@@ -4,30 +4,38 @@ AI Agent Workstation — multi-model agents, tools, terminal, and MCP.
 
 **Version:** 0.1.6  
 **Status:** Compiled and verified on Linux, Windows, and macOS (GitHub Actions)  
-**Stack:** Tauri 2, React, TypeScript, Rust, SQLite
+**Stack:** Tauri 2 · React · TypeScript · Rust · SQLite
+
+## Download installers (Artifacts)
+
+1. Open [github.com/Neox7z/neox-ai/actions](https://github.com/Neox7z/neox-ai/actions)
+2. Select workflow **Neox AI Remote Build**
+3. Open the latest **green** run on branch **`main`**
+4. Scroll to **Artifacts** and download for your OS:
+   - **neox-ai-linux** — `.deb` / AppImage  
+   - **neox-ai-windows** — `.msi` / `.exe`  
+   - **neox-ai-macos** — `.dmg` / `.app`  
+
+Artifacts expire after the retention period set on the repo; re-run the workflow if needed.
 
 ## Features
 
-- **Multi-provider chat** — configure DeepSeek, OpenRouter, Ollama, OpenAI, Anthropic, Groq, and **Custom OpenAI-compatible** endpoints at the same time; switch models per task
-- **Custom system prompt** — optional user instructions in Settings → General (appended to mode prompts)
-- OS keyring for API keys (Tauri)
-- SQLite persistence (conversations, agent executions, MCP configs)
-- Tool Engine: sandboxed files, SSRF-safe HTTP, workspace terminal
-- Multi-agent coordinator (plan, subtasks, cancel, live monitor)
-- MCP stdio (trust-first): trust, enable, connect, tools/list, tools/call
-- Settings UI for providers, permissions, MCP
+- **Multi-provider chat** — DeepSeek, OpenRouter, Ollama, OpenAI, Anthropic, Groq, and custom OpenAI-compatible endpoints at once; switch models per task
+- **Custom system prompt** — Settings → General
+- OS keyring for API keys
+- SQLite persistence (conversations, executions, MCP)
+- Tool Engine (files, SSRF-safe HTTP, terminal)
+- Multi-agent coordinator + live execution monitor
+- MCP stdio (trust-first)
+- Lab agents: Reverse Engineering + Security Lab (authorized scope)
+- Lab MCP scripts under `scripts/mcp/`
 
-## Quick start (providers)
+## Docs
 
-See **[docs/QUICKSTART.md](docs/QUICKSTART.md)** for configuring DeepSeek + OpenRouter + Ollama together.
+- [docs/QUICKSTART.md](docs/QUICKSTART.md) — configure DeepSeek + OpenRouter + Ollama
+- [docs/LAB_MCP.md](docs/LAB_MCP.md) — register binary / Ghidra / PCAP MCP servers
 
-## Prerequisites
-
-- Node.js 20+
-- Rust 1.77+
-- [Tauri 2 system dependencies](https://v2.tauri.app/start/prerequisites/)
-
-## Install
+## Develop from source
 
 ```bash
 git clone https://github.com/Neox7z/neox-ai.git
@@ -36,37 +44,15 @@ npm install
 npm run tauri dev
 ```
 
-Frontend-only (no native terminal/MCP processes):
-
-```bash
-npm install && npm run dev
-```
-
-Or download platform artifacts from **GitHub Actions** (Ubuntu / Windows / macOS).
-
-## MCP test server
-
-Safe mock server (echo tool only):
-
-```bash
-node scripts/mock-mcp-server.mjs
-```
-
-In **Settings → MCP Servers**, add the absolute path to that script, then: Trust → Enable → Connect.
+Requires Node 20+, Rust 1.77+, and [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ## Security
 
-- New MCP servers are untrusted and disabled by default
-- Interrupted agent runs are not auto-resumed after restart
-- Terminal/file tools respect permission profiles and workspace roots
-- HTTP tool blocks private/localhost/metadata hosts
-- You are responsible for the endpoints and system instructions you configure
-
-## CI
-
-Multi-platform workflow: `.github/workflows/build.yml`  
-Triggers: push to `main` / `ci/remote-build-setup`, and `workflow_dispatch`.
+- MCP servers start untrusted; trust explicitly before connect
+- Interrupted agent runs are not auto-resumed
+- Lab tools are for **authorized** analysis only
+- You are responsible for endpoints, keys, and system instructions you configure
 
 ## License
 
-See LICENSE.
+See [LICENSE](LICENSE).
