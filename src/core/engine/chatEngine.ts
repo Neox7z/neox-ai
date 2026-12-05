@@ -169,13 +169,12 @@ function getDefaultBaseUrl(providerId: string): string {
 async function resolveApiKey(provider: ProviderConfig): Promise<string> {
   const { resolveApiKey: resolve } = await import("@/lib/persistence");
   const key = await resolve(provider.id);
-  if (!key) {
+  if (!key || !String(key).trim()) {
     throw new Error(
-      `API key for provider "${provider.name}" is not available in secure storage. ` +
-        `Configure it in Settings → Providers.`
+      "No hay API Key configurada para este proveedor. Ve a Ajustes para agregarla."
     );
   }
-  return key;
+  return String(key).trim();
 }
 
 interface OpenAICompatibleResult {
@@ -192,22 +191,38 @@ async function callOpenAICompatible(opts: {
   stream: boolean;
   onStream?: (p: string) => void;
 }): Promise<OpenAICompatibleResult> {
-  const res = await fetch(`${opts.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${opts.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: opts.model,
-      messages: opts.messages,
-      stream: opts.stream,
-      max_tokens: 2048,  // free-tier safe (OpenRouter ~4000 cap)
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${opts.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        messages: opts.messages,
+        stream: opts.stream,
+        max_tokens: 2048,  // free-tier safe (OpenRouter ~4000 cap)
+      }),
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/load failed|failed to fetch|networkerror|network request failed/i.test(msg)) {
+      throw new Error(
+        "No se pudo conectar con el proveedor (red o CORS). Comprueba la Base URL, la API Key en Ajustes y tu conexión."
+      );
+    }
+    throw e instanceof Error ? e : new Error(msg);
+  }
 
   if (!res.ok) {
     const text = await res.text();
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(
+        "No hay API Key configurada para este proveedor o la clave es inválida. Ve a Ajustes para agregarla."
+      );
+    }
     throw new Error(`Provider error ${res.status}: ${text.slice(0, 300)}`);
   }
 

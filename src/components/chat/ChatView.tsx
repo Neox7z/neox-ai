@@ -121,14 +121,21 @@ export function ChatView() {
         console.debug("Persist skipped:", persistErr);
       }
     } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      const friendly =
+        /api key|ajustes|provider|load failed|failed to fetch|401|403/i.test(raw)
+          ? raw.includes("Ajustes")
+            ? raw
+            : "No hay API Key configurada para este proveedor. Ve a Ajustes para agregarla."
+          : raw;
       const errorMsg: Message = {
         id: crypto.randomUUID(),
         conversationId: conv.id,
         role: "assistant",
-        content: `Error: ${err instanceof Error ? err.message : "Unknown error"}`,
+        content: friendly,
         createdAt: new Date().toISOString(),
         status: "error",
-        error: String(err),
+        error: raw,
       };
       updateConversation(conv.id, {
         messages: [...updatedMessages, errorMsg],

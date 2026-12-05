@@ -1,17 +1,12 @@
 # Neox AI — STATUS
 
-**Version:** 0.1.6  
-**Status:** Compiled, PWA live, premium UI shipped  
+**Version:** 0.1.7  
 **Branch:** `main`
 
-## Channels
-
-| Channel | Status |
+| Channel | Notes |
 |---------|--------|
-| Desktop Remote Build (Linux/Windows/macOS) | Active on `main` — download Artifacts from Actions |
 | PWA | https://neox7z.github.io/neox-ai/ |
-| UI | Premium SaaS dark (gradient accents) |
+| Desktop | Remote Build matrix on push to main |
+| UI | Premium SaaS dark |
 
-## Next
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) — Phase 5 desktop terminal, Phase 6 MCP lab, Phase 7 Ollama E2E.
+Next: [docs/ROADMAP.md](docs/ROADMAP.md)

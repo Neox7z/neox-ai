@@ -1,46 +1,38 @@
 # Neox AI — Roadmap
 
-Current release: **v0.1.6** (desktop CI matrix + PWA + premium UI + multi-provider + MCP lab hooks).
+**Current:** v0.1.7 — premium UI, PWA, multi-provider (incl. Gemini), MCP hooks, desktop CI matrix.
 
-## Done (through v0.1.6)
+## Shipped
 
-- Stabilization on GitHub Actions (TypeScript, Rust, Tauri build)
-- Multi-platform Remote Build (Linux / Windows / macOS artifacts)
-- Multi-provider engine (including Gemini OpenAI-compatible endpoint)
-- Custom system prompt + multi-agent coordinator
+- GitHub Actions desktop builds (Linux / Windows / macOS)
+- PWA on GitHub Pages
+- Multi-provider chat + custom system prompt
 - Premium SaaS dark UI
-- PWA on GitHub Pages (chat-first; web key storage)
-- Lab MCP scripts + authorized RE / security lab agents
-- Windows tools MCP (desktop)
+- Web API key storage (localStorage) + desktop keyring path
+- Lab MCP scripts and authorized lab agents
 
-## Phase 5 — Desktop install & real terminal
+## Phase 4 — Desktop install & terminal / MCP
 
-- Install latest **Remote Build** artifact on a real PC (Windows preferred for lab tools)
-- Verify OS keyring for API keys
-- Exercise native terminal tool and permission profiles
-- Smoke-test multi-agent run with ExecutionPanel on desktop
+- Install Remote Build artifacts on a real PC
+- Verify OS keyring keys
+- Native terminal tool + permission profiles
+- Register and trust MCP servers (`docs/LAB_MCP.md`)
+- Windows tools MCP where applicable
 
-## Phase 6 — Reversing MCP on a lab host
+## Phase 5 — Local models E2E (Ollama)
 
-- Register `neox-binary-triage`, optional Ghidra / PCAP servers (`docs/LAB_MCP.md`)
-- Trust-first connect from Settings → MCP
-- Run Reverse Engineering agent only on **authorized** samples
-- Capture notes / limitations of headless bridges
+- Run Ollama locally; wire provider base URL
+- Chat offline / low-latency smoke tests
+- Document setup in QUICKSTART
 
-## Phase 7 — Local models (Ollama) E2E
+## Phase 6 — v1.0 launch
 
-- Install Ollama and pull a small model
-- Provider: `http://localhost:11434/v1` (or native Ollama path)
-- Compare latency / quality vs cloud providers
-- Document offline-capable chat path in QUICKSTART
+- Stabilize desktop + PWA parity for chat
+- Signed installers where required
+- Release notes, tagging **v1.0.0**, public checklist
 
-## Later (backlog)
+## Backlog
 
-- Commit `tauri android init` project for reliable CI APKs
-- Signed iOS distribution path
-- Deeper code-highlight themes / themes switcher
-- E2E automated tests (Playwright) against PWA
-
----
-
-Phases may slip based on hardware availability (PC for Phase 5–6). PWA remains the day-to-day chat surface until desktop is installed.
+- Reliable CI APK (`tauri android init` committed)
+- iOS distribution path
+- Automated E2E (Playwright) against PWA
