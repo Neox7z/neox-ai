@@ -95,11 +95,26 @@ export function ProvidersPanel() {
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [customBaseUrl, setCustomBaseUrl] = useState("");
+  const [customModelId, setCustomModelId] = useState("");
   const [testingId, setTestingId] = useState<string | null>(null);
 
   const handleAdd = () => {
     const preset = PROVIDER_PRESETS.find((p) => p.id === selectedPreset)!;
     const id = uuid();
+
+    const extraModel = customModelId.trim();
+    let models = [...preset.defaultModels];
+    if (extraModel && !models.some((m) => m.id === extraModel)) {
+      models = [
+        {
+          id: extraModel,
+          name: extraModel,
+          providerId: preset.id,
+          capabilities: ["chat", "streaming"],
+        },
+        ...models,
+      ];
+    }
 
     const config: ProviderConfig = {
       id,
@@ -107,7 +122,7 @@ export function ProvidersPanel() {
       name: preset.name,
       enabled: true,
       baseUrl: customBaseUrl || preset.baseUrl,
-      models: preset.defaultModels,
+      models,
       status: apiKey.trim() || preset.id === "ollama" ? "connected" : "unknown",
       isDefault: providers.length === 0,
     };
@@ -123,12 +138,13 @@ export function ProvidersPanel() {
     if (providers.length === 0) {
       updateSettings({
         defaultProviderId: id,
-        defaultModelId: preset.defaultModels[0]?.id,
+        defaultModelId: extraModel || preset.defaultModels[0]?.id,
       });
     }
 
     setApiKey("");
     setCustomBaseUrl("");
+    setCustomModelId("");
     setShowAdd(false);
   };
 
@@ -310,6 +326,14 @@ export function ProvidersPanel() {
                   placeholder={PROVIDER_PRESETS.find((p) => p.id === selectedPreset)?.baseUrl}
                   className="neox-input"
                 />
+                <label className="mt-3 block text-xs text-surface-400">Model ID (opcional)</label>
+                <input
+                  className="neox-input mt-1 font-mono text-xs"
+                  placeholder="ej. meta-llama/llama-3.3-70b-instruct:free"
+                  value={customModelId}
+                  onChange={(e) => setCustomModelId(e.target.value)}
+                />
+
               </div>
             </div>
             <div className="mt-6 flex justify-end gap-2">

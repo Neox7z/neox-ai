@@ -213,14 +213,17 @@ interface OpenAICompatibleResult {
 }
 
 /** Build .../chat/completions once — no double /v1 or duplicate path. */
-function resolveChatCompletionsUrl(baseUrl: string): string {
+function resolveChatCompletionsUrl(baseUrl: string, providerType?: string): string {
+  // Canonical OpenRouter endpoint — avoid user typos / double /v1
+  if (providerType === "openrouter") {
+    return "https://openrouter.ai/api/v1/chat/completions";
+  }
   let u = baseUrl.trim().replace(/\/+$/, "");
   u = u.replace(/\/v1\/v1$/i, "/v1");
-  if (/\/chat\/completions$/i.test(u)) return u;
-  // Ollama OpenAI compat often at /v1
-  if (u.endsWith("/api") && !u.includes("openrouter")) {
-    // leave as-is; caller should set full root
-  }
+  // Strip trailing /chat/completions then re-append once
+  u = u.replace(/\/chat\/completions$/i, "");
+  u = u.replace(/\/+$/, "");
+  if (!u) u = baseUrl.trim();
   return `${u}/chat/completions`;
 }
 
@@ -317,7 +320,7 @@ async function callOpenAICompatible(opts: {
   stream: boolean;
   onStream?: (p: string) => void;
 }): Promise<OpenAICompatibleResult> {
-  const url = resolveChatCompletionsUrl(opts.baseUrl);
+  const url = resolveChatCompletionsUrl(opts.baseUrl, opts.providerType);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${opts.apiKey}`,
