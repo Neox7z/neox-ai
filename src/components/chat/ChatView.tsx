@@ -4,6 +4,8 @@ import { useAppStore } from "@/stores/appStore";
 import { ModelSelector } from "@/components/providers/ModelSelector";
 import { MessageList } from "./MessageList";
 import { sendChatMessage } from "@/core/engine/chatEngine";
+import { coordinate } from "@/core/agents/coordinator";
+import { ExecutionPanel } from "@/components/agents/ExecutionPanel";
 import type { Message, ExecutionMode, Conversation } from "@/types";
 
 const MODES: { id: ExecutionMode; label: string }[] = [
@@ -20,12 +22,15 @@ export function ChatView() {
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const [activeTaskId, setActiveTaskId] = useState<string | undefined>(undefined);
   const [mode, setMode] = useState<ExecutionMode>("balanced");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const activeConversationId = useAppStore((s) => s.activeConversationId);
   const conversations = useAppStore((s) => s.conversations);
   const providers = useAppStore((s) => s.providers);
+  const agents = useAppStore((s) => s.agents);
+  const skills = useAppStore((s) => s.skills);
   const settings = useAppStore((s) => s.settings);
   const updateConversation = useAppStore((s) => s.updateConversation);
   const addConversation = useAppStore((s) => s.addConversation);
@@ -85,31 +90,63 @@ export function ChatView() {
     });
 
     try {
-      const assistantMsg = await sendChatMessage({
-        conversationId: conv.id,
-        messages: updatedMessages,
-        mode,
-        modelId: conv.modelId || settings.defaultModelId,
-        providerId: conv.providerId || settings.defaultProviderId,
-        providers,
-        customSystemPrompt: settings.customSystemPrompt,
-        signal: ac.signal,
-        onStream: (partial) => {
-          // Live update during streaming
-          const withPartial = [
-            ...updatedMessages,
-            {
-              id: "streaming",
-              conversationId: conv.id,
-              role: "assistant" as const,
-              content: partial,
-              createdAt: new Date().toISOString(),
-              status: "streaming" as const,
-            },
-          ];
-          updateConversation(conv.id, { messages: withPartial });
-        },
-      });
+      const onStream = (partial: string) => {
+        const withPartial = [
+          ...updatedMessages,
+          {
+            id: "streaming",
+            conversationId: conv.id,
+            role: "assistant" as const,
+            content: partial,
+            createdAt: new Date().toISOString(),
+            status: "streaming" as const,
+          },
+        ];
+        updateConversation(conv.id, { messages: withPartial });
+      };
+
+      let assistantMsg: Message;
+
+      if (mode === "multi-agent") {
+        const mainAgent =
+          agents.find((a) => /main|coordinator|neox/i.test(a.name) || a.id.includes("main")) ||
+          agents[0];
+        if (!mainAgent) {
+          throw new Error("No agents available. Open Agents view or reload the app.");
+        }
+        const cancelBridge = { cancelled: false };
+        const onAbort = () => {
+          cancelBridge.cancelled = true;
+        };
+        ac.signal.addEventListener("abort", onAbort);
+
+        const result = await coordinate({
+          input: text,
+          conversationId: conv.id,
+          mainAgent,
+          agents: agents.length ? agents : [mainAgent],
+          providers,
+          skills,
+          mode,
+          onStream,
+          signal: cancelBridge,
+        });
+        setActiveTaskId(result.task.id);
+        assistantMsg = result.message;
+        ac.signal.removeEventListener("abort", onAbort);
+      } else {
+        assistantMsg = await sendChatMessage({
+          conversationId: conv.id,
+          messages: updatedMessages,
+          mode,
+          modelId: conv.modelId || settings.defaultModelId,
+          providerId: conv.providerId || settings.defaultProviderId,
+          providers,
+          customSystemPrompt: settings.customSystemPrompt,
+          signal: ac.signal,
+          onStream,
+        });
+      }
 
       updateConversation(conv.id, {
         messages: [...updatedMessages, assistantMsg],
@@ -190,7 +227,8 @@ export function ChatView() {
         </div>
       </header>
 
-      {/* Messages */}
+      {/* Messages + multi-agent execution dock */}
+      <div className="flex min-h-0 flex-1">
       <div className="flex-1 overflow-y-auto">
         {conversation && conversation.messages.length > 0 ? (
           <MessageList messages={conversation.messages} />
@@ -228,6 +266,15 @@ export function ChatView() {
             )}
           </div>
         )}
+      </div>
+      {mode === "multi-agent" && (
+        <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-surface-800 bg-surface-950 p-3 md:block">
+          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-surface-500">
+            Execution
+          </div>
+          <ExecutionPanel taskId={activeTaskId} />
+        </aside>
+      )}
       </div>
 
       {/* Input */}
