@@ -55,7 +55,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
   return (
     <aside
       className={clsx(
-        "flex h-full flex-col border-r border-surface-800 bg-surface-900/80 transition-all duration-200",
+        "flex h-full flex-col border-r border-surface-800 bg-surface-950/80 transition-all duration-200",
         collapsed ? "w-[68px]" : "w-64"
       )}
     >
@@ -63,7 +63,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
       <div className="flex h-14 items-center justify-between border-b border-surface-800 px-3">
         {!collapsed && (
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-neox-500 to-accent">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-neox-500 to-accent-purple shadow-glow">
               <Sparkles className="h-4 w-4 text-white" />
             </div>
             <span className="text-sm font-semibold tracking-tight">Neox AI</span>

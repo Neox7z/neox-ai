@@ -164,7 +164,7 @@ export function AgentsView() {
 
         <div>
           <h3 className="mb-2 text-sm font-semibold text-surface-200">Execution monitor</h3>
-          <ExecutionPanel taskId={activeTaskId} />
+          <div className="neox-exec-dock min-h-[320px] rounded-xl lg:min-h-0 overflow-hidden border border-surface-800 bg-surface-950 p-3"><ExecutionPanel taskId={activeTaskId} /></div>
         </div>
       </div>
     </div>

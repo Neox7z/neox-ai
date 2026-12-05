@@ -27,12 +27,12 @@ import {
 function statusColor(status: string): string {
   switch (status) {
     case "completed":
-      return "text-emerald-400";
+      return "text-accent-neon";
     case "failed":
       return "text-red-400";
     case "running":
     case "planning":
-      return "text-sky-400";
+      return "text-neox-400";
     case "cancelled":
       return "text-amber-400";
     case "pending":
@@ -99,7 +99,7 @@ export function ExecutionPanel({ taskId }: { taskId?: string }) {
   return (
     <div className="space-y-4">
       {task && (
-        <div className="rounded-xl border border-surface-800 bg-surface-900/60 overflow-hidden">
+        <div className="overflow-hidden rounded-xl border border-surface-700 bg-surface-900 shadow-harness">
           <div className="flex items-center justify-between border-b border-surface-800 px-4 py-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-medium text-surface-100">
@@ -136,7 +136,7 @@ export function ExecutionPanel({ taskId }: { taskId?: string }) {
                 {task.subtasks.map((st) => (
                   <li
                     key={st.id}
-                    className="rounded-lg border border-surface-800/80 bg-surface-950/40 px-3 py-2"
+                    className="rounded-lg border border-surface-800 bg-surface-950/80 px-3 py-2 shadow-sm"
                   >
                     <button
                       type="button"

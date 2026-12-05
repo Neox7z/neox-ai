@@ -7,24 +7,33 @@
     @apply border-surface-800;
   }
 
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-surface-950 text-surface-100;
+    @apply bg-surface-950 text-surface-100 font-sans antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(59, 130, 246, 0.08), transparent),
+      radial-gradient(ellipse 40% 30% at 100% 0%, rgba(167, 139, 250, 0.05), transparent);
+    min-height: 100dvh;
+  }
+
+  code, kbd, pre, samp {
+    @apply font-mono;
   }
 
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
-
   ::-webkit-scrollbar-track {
     @apply bg-transparent;
   }
-
   ::-webkit-scrollbar-thumb {
     @apply bg-surface-700 rounded-full;
   }
-
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-surface-600;
   }
@@ -32,11 +41,11 @@
 
 @layer components {
   .neox-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neox-500/60 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .neox-btn-primary {
-    @apply neox-btn bg-neox-600 text-white hover:bg-neox-500;
+    @apply neox-btn bg-neox-600 text-white hover:bg-neox-500 shadow-glow;
   }
 
   .neox-btn-ghost {
@@ -48,18 +57,39 @@
   }
 
   .neox-input {
-    @apply w-full rounded-lg border border-surface-700 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder:text-surface-500 focus:border-neox-500 focus:outline-none focus:ring-1 focus:ring-neox-500;
+    @apply w-full rounded-lg border border-surface-700 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder:text-surface-500 focus:border-neox-500 focus:outline-none focus:ring-1 focus:ring-neox-500/50;
   }
 
   .neox-card {
-    @apply rounded-xl border border-surface-800 bg-surface-900/60 backdrop-blur-sm;
+    @apply rounded-xl border border-surface-800 bg-surface-900/80 shadow-harness backdrop-blur-sm;
   }
 
   .neox-sidebar-item {
-    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-surface-400 transition-colors hover:bg-surface-800 hover:text-surface-100;
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-surface-400 transition-colors hover:bg-surface-800/80 hover:text-surface-100;
   }
 
   .neox-sidebar-item-active {
-    @apply bg-surface-800 text-surface-100;
+    @apply bg-surface-800 text-white border border-neox-500/20 shadow-glow;
+  }
+
+  /* Chat bubbles — Dark Harness */
+  .neox-bubble-user {
+    @apply rounded-2xl rounded-br-md border border-neox-500/30 bg-neox-600/20 px-4 py-2.5 text-sm text-surface-100 shadow-harness;
+  }
+
+  .neox-bubble-assistant {
+    @apply rounded-2xl rounded-bl-md border border-surface-700 bg-surface-900 px-4 py-2.5 text-sm text-surface-200 shadow-harness;
+  }
+
+  .neox-code-block {
+    @apply my-2 overflow-x-auto rounded-lg border border-surface-700 bg-[#0c0c0e] p-3 font-mono text-[12px] leading-relaxed text-surface-200;
+  }
+
+  .neox-code-inline {
+    @apply rounded bg-surface-800 px-1.5 py-0.5 font-mono text-[12px] text-neox-300;
+  }
+
+  .neox-exec-dock {
+    @apply flex h-full w-full max-w-sm flex-col border-l border-surface-800 bg-surface-950/95 shadow-harness;
   }
 }
