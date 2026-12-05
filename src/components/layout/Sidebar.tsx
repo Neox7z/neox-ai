@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Plus,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { useAppStore } from "@/stores/appStore";
 import { clsx } from "clsx";
@@ -36,6 +37,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
   const activeConversationId = useAppStore((s) => s.activeConversationId);
   const setActiveConversationId = useAppStore((s) => s.setActiveConversationId);
   const addConversation = useAppStore((s) => s.addConversation);
+  const settings = useAppStore((s) => s.settings);
 
   const createNewChat = () => {
     const id = crypto.randomUUID();
@@ -45,6 +47,8 @@ export function Sidebar({ collapsed }: SidebarProps) {
       title: "New conversation",
       mode: "balanced",
       messages: [],
+      modelId: settings.defaultModelId,
+      providerId: settings.defaultProviderId,
       createdAt: now,
       updatedAt: now,
     });
@@ -55,18 +59,17 @@ export function Sidebar({ collapsed }: SidebarProps) {
   return (
     <aside
       className={clsx(
-        "flex h-full flex-col border-r border-surface-800 bg-surface-950/80 transition-all duration-200",
+        "flex h-full flex-col border-r border-surface-800 bg-[#0a0a0a] transition-all duration-200",
         collapsed ? "w-[68px]" : "w-64"
       )}
     >
-      {/* Header */}
       <div className="flex h-14 items-center justify-between border-b border-surface-800 px-3">
         {!collapsed && (
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-neox-500 to-accent-purple shadow-glow">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-neox-gradient shadow-glow">
               <Sparkles className="h-4 w-4 text-white" />
             </div>
-            <span className="text-sm font-semibold tracking-tight">Neox AI</span>
+            <span className="text-sm font-semibold tracking-tight text-white">Neox AI</span>
           </div>
         )}
         <button
@@ -78,21 +81,19 @@ export function Sidebar({ collapsed }: SidebarProps) {
         </button>
       </div>
 
-      {/* New chat */}
       <div className="p-2">
         <button
           onClick={createNewChat}
           className={clsx(
             "neox-btn-primary w-full",
-            collapsed && "px-0 justify-center"
+            collapsed && "px-0"
           )}
         >
           <Plus className="h-4 w-4" />
-          {!collapsed && <span>New session</span>}
+          {!collapsed && <span>Nuevo chat</span>}
         </button>
       </div>
 
-      {/* Navigation */}
       <nav className="flex flex-col gap-0.5 px-2 py-1">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -104,7 +105,7 @@ export function Sidebar({ collapsed }: SidebarProps) {
               className={clsx(
                 "neox-sidebar-item",
                 active && "neox-sidebar-item-active",
-                collapsed && "justify-center px-0"
+                collapsed && "justify-center px-2"
               )}
               title={item.label}
             >
@@ -115,14 +116,13 @@ export function Sidebar({ collapsed }: SidebarProps) {
         })}
       </nav>
 
-      {/* Recent conversations */}
-      {!collapsed && (
-        <div className="mt-4 flex flex-1 flex-col overflow-hidden px-2">
-          <div className="mb-2 px-2 text-xs font-medium uppercase tracking-wider text-surface-500">
-            Recent
+      {!collapsed && conversations.length > 0 && (
+        <div className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden px-2">
+          <div className="mb-1 px-2 text-[10px] font-medium uppercase tracking-wider text-surface-500">
+            Recientes
           </div>
-          <div className="flex-1 space-y-0.5 overflow-y-auto">
-            {conversations.slice(0, 20).map((c) => (
+          <div className="flex-1 space-y-0.5 overflow-y-auto scroll-thin">
+            {conversations.slice(0, 12).map((c) => (
               <button
                 key={c.id}
                 onClick={() => {
@@ -130,29 +130,49 @@ export function Sidebar({ collapsed }: SidebarProps) {
                   setActiveView("chat");
                 }}
                 className={clsx(
-                  "w-full truncate rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                  "w-full truncate rounded-lg px-3 py-2 text-left text-xs transition-colors",
                   c.id === activeConversationId
-                    ? "bg-surface-800 text-surface-100"
-                    : "text-surface-400 hover:bg-surface-800/60 hover:text-surface-200"
+                    ? "bg-white/[0.06] text-white"
+                    : "text-surface-400 hover:bg-white/[0.04] hover:text-surface-200"
                 )}
               >
-                {c.title || "Untitled"}
+                {c.title || "Conversation"}
               </button>
             ))}
-            {conversations.length === 0 && (
-              <p className="px-3 py-2 text-xs text-surface-600">No conversations yet</p>
-            )}
           </div>
         </div>
       )}
 
-      {/* Footer */}
-      <div className="border-t border-surface-800 p-3">
+      <div className="mt-auto border-t border-surface-800 p-2 space-y-2">
         {!collapsed && (
-          <div className="text-[10px] text-surface-600">
-            v0.1.0 · AI Agent Workstation
-          </div>
+          <button
+            type="button"
+            className="w-full rounded-xl bg-neox-gradient-soft border border-neox-500/20 px-3 py-2.5 text-left transition hover:border-neox-500/40"
+            onClick={() => {}}
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-white">
+              <Zap className="h-3.5 w-3.5 text-accent-purple" />
+              Upgrade
+            </div>
+            <p className="mt-0.5 text-[10px] text-surface-400">Pro agents & more capacity</p>
+          </button>
         )}
+        <div
+          className={clsx(
+            "flex items-center gap-2 rounded-xl border border-surface-800 bg-surface-900 px-2.5 py-2",
+            collapsed && "justify-center"
+          )}
+        >
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neox-gradient text-xs font-bold text-white">
+            N
+          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="truncate text-xs font-medium text-white">Neox User</div>
+              <div className="truncate text-[10px] text-surface-500">local@neox.ai</div>
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );

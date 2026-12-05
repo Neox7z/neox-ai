@@ -179,18 +179,34 @@ export function ChatView() {
         {conversation && conversation.messages.length > 0 ? (
           <MessageList messages={conversation.messages} />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-neox-600 to-accent">
-              <span className="text-2xl font-bold text-white">N</span>
-            </div>
+          <div className="flex h-full flex-col items-center justify-center gap-8 px-6 text-center animate-fade-in">
             <div>
-              <h2 className="text-lg font-semibold">Neox AI</h2>
-              <p className="mt-1 max-w-md text-sm text-surface-400">
-                AI Agent Workstation. Configure a provider in Settings, then start a conversation.
+              <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                ¿En qué puedo ayudarte hoy?
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-surface-400">
+                Workstation multi-modelo. Elige un proveedor y empieza.
               </p>
             </div>
+            <div className="grid w-full max-w-lg grid-cols-1 gap-3 sm:grid-cols-3">
+              {[
+                { title: "Programar", hint: "Código limpio y revisiones", prompt: "Ayúdame a programar: " },
+                { title: "Analizar código", hint: "Explica y encuentra bugs", prompt: "Analiza este código:\n```\n\n```" },
+                { title: "Crear archivo", hint: "Estructura y contenido", prompt: "Crea un archivo con: " },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={() => setInput(card.prompt)}
+                  className="neox-card group px-4 py-3 text-left transition hover:border-neox-500/40 hover:bg-surface-900/90"
+                >
+                  <div className="text-sm font-medium text-white group-hover:text-neox-300">{card.title}</div>
+                  <div className="mt-1 text-[11px] text-surface-500">{card.hint}</div>
+                </button>
+              ))}
+            </div>
             {providers.length === 0 && (
-              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
+              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
                 No providers configured. Go to Settings → Providers to add an API key.
               </p>
             )}
@@ -200,7 +216,7 @@ export function ChatView() {
 
       {/* Input */}
       <div className="shrink-0 border-t border-surface-800 bg-surface-950/90 p-2 sm:p-3 md:p-4 backdrop-blur safe-area-pb">
-        <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-surface-700 bg-surface-900 p-2">
+        <div className="neox-composer mx-auto flex max-w-3xl items-end gap-2 p-2 sm:p-2.5">
           <button className="neox-btn-ghost p-2" title="Attach (coming soon)">
             <Paperclip className="h-4 w-4" />
           </button>
@@ -226,7 +242,7 @@ export function ChatView() {
             <button
               onClick={handleSend}
               disabled={!input.trim()}
-              className="neox-btn-primary p-2"
+              className="neox-send"
               title="Send"
             >
               <Send className="h-4 w-4" />

@@ -94,11 +94,11 @@ export function MessageList({ messages }: MessageListProps) {
           )}
         >
           {msg.role !== "user" && (
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neox-500/30 bg-neox-600/15">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neox-gradient shadow-glow">
               {msg.status === "error" ? (
                 <AlertCircle className="h-4 w-4 text-red-400" />
               ) : (
-                <Bot className="h-4 w-4 text-neox-400" />
+                <Bot className="h-4 w-4 text-white" />
               )}
             </div>
           )}

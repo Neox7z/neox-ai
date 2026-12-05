@@ -99,7 +99,7 @@ export function ExecutionPanel({ taskId }: { taskId?: string }) {
   return (
     <div className="space-y-4">
       {task && (
-        <div className="overflow-hidden rounded-xl border border-surface-700 bg-surface-900 shadow-harness">
+        <div className="neox-card overflow-hidden">
           <div className="flex items-center justify-between border-b border-surface-800 px-4 py-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-medium text-surface-100">
