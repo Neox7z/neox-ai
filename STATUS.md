@@ -1,25 +1,34 @@
 # Neox AI — STATUS
 
-**Version:** 0.1.7  
+**Version:** **0.1.8**  
 **Branch:** `main`  
-**Date:** 2026-12-05
+**Status:** **Stable for desktop** (Windows / macOS / Linux)
 
-## CI unblock (this update)
+## Verified (GitHub Actions)
 
-- Workflows use **`npm install --legacy-peer-deps`** instead of strict `npm ci` (avoids lockfile desync / poisoned registry failures).
-- `package-lock.json` regenerated against **registry.npmjs.org** (0 private IPs).
-- `.npmrc` pins public registry.
+| Pipeline | Result |
+|----------|--------|
+| CI | Green (e.g. #25) |
+| Deploy PWA | Green (e.g. #17) |
+| Remote Build (desktop matrix) | Green (e.g. #38) — installers generated |
 
-## Multi-agent cancel
+Desktop installers: download **Artifacts** from the latest green **Neox AI Remote Build** on `main`.
 
-- `runAgent` returns **`status: "cancelled"`** when AbortSignal aborts (not `"completed"`).
-- `callOllama` respects AbortSignal.
-- Coordinator **skips consolidate** when cancelled.
+## Channels
 
-## Local Box
+| Channel | Status |
+|---------|--------|
+| **Desktop** (Win/Mac/Linux) | **Stable v0.1.8** |
+| **PWA** | Live — https://neox7z.github.io/neox-ai/ |
+| **Android** | **Experimental** — cloud OpenSSL/NDK issues; not a release target yet |
+| **iOS** | **Experimental** — requires local Mac + Apple Developer signing |
 
-Full `npm ci` / install may still be slow or OOM here. GitHub Actions is the source of truth after this push.
+## Notes
 
-## Mobile
+- Lockfile / registry issues unblocked; workflows use `npm install --legacy-peer-deps`.
+- Mobile CI failures are environment limits, not a reason to block desktop installs.
+- Next user step: install a desktop artifact on a real PC and connect providers / MCP as needed.
 
-Android/iOS remain experimental; failures are real (no continue-on-error).
+## Phase
+
+Web/desktop stabilization phase closed for v0.1.8. Further work is optional (local mobile, lab MCP on-host, Ollama E2E).
