@@ -1,41 +1,57 @@
 # Neox AI
 
-AI Agent Workstation — multi-model agents, tools, terminal, and MCP.
+**AI Agent Workstation** — multi-model chat, multi-agent execution, MCP tools, and a premium dark desktop/web UI.
 
-**Version:** 0.1.6  
-**Status:** Compiled and verified on Linux, Windows, and macOS (GitHub Actions)  
-**Stack:** Tauri 2 · React · TypeScript · Rust · SQLite
+| | |
+|---|---|
+| **Version** | **0.1.6** |
+| **UI** | Premium SaaS dark mode (blue → purple gradient) |
+| **Web** | [PWA on GitHub Pages](https://neox7z.github.io/neox-ai/) |
+| **Desktop** | Linux · Windows · macOS (Tauri 2 artifacts via Actions) |
+| **Stack** | Tauri 2 · React · TypeScript · Rust · SQLite |
 
-## Download installers (Artifacts)
+## Try it now
 
-1. Open [github.com/Neox7z/neox-ai/actions](https://github.com/Neox7z/neox-ai/actions)
-2. Select workflow **Neox AI Remote Build**
-3. Open the latest **green** run on branch **`main`**
-4. Scroll to **Artifacts** and download for your OS:
-   - **neox-ai-linux** — `.deb` / AppImage  
-   - **neox-ai-windows** — `.msi` / `.exe`  
-   - **neox-ai-macos** — `.dmg` / `.app`  
+| Channel | How |
+|---------|-----|
+| **PWA (phone / browser)** | Open **https://neox7z.github.io/neox-ai/** → Share → *Add to Home Screen* |
+| **Desktop installers** | [Actions → **Neox AI Remote Build**](https://github.com/Neox7z/neox-ai/actions) → latest green run on `main` → Artifacts |
 
-Artifacts expire after the retention period set on the repo; re-run the workflow if needed.
+### Desktop artifacts
+
+| Artifact | Contents |
+|----------|----------|
+| `neox-ai-linux` | `.deb` / AppImage |
+| `neox-ai-windows` | `.msi` / NSIS `.exe` |
+| `neox-ai-macos` | `.dmg` / `.app` |
+
+Re-run **Neox AI Remote Build** (`workflow_dispatch` or push to `main`) if artifacts expired.
 
 ## Features
 
-- **Multi-provider chat** — DeepSeek, OpenRouter, Ollama, OpenAI, Anthropic, Groq, and custom OpenAI-compatible endpoints at once; switch models per task
+- **Multi-provider chat** — Google Gemini, OpenRouter, DeepSeek, OpenAI, Anthropic, Groq, Ollama, custom OpenAI-compatible
+- **Premium UI** — dark shell, gradient CTAs, rich code blocks, empty-state action cards
 - **Custom system prompt** — Settings → General
-- OS keyring for API keys
-- SQLite persistence (conversations, executions, MCP)
-- Tool Engine (files, SSRF-safe HTTP, terminal)
-- Multi-agent coordinator + live execution monitor
-- MCP stdio (trust-first)
-- Lab agents: Reverse Engineering + Security Lab (authorized scope)
-- Lab MCP scripts under `scripts/mcp/`
+- **Keys** — OS keyring on desktop; `localStorage` on PWA (with “less secure” notice)
+- **SQLite** — conversations, providers, settings (desktop)
+- **Multi-agent coordinator** + ExecutionPanel (live statuses)
+- **MCP stdio (trust-first)** — lab connectors under `scripts/mcp/`
+- **Lab agents** — Reverse Engineering & Security Lab (authorized scope only)
+- **Windows MCP tools** — system info, drivers, controlled `run_command` (desktop Windows)
+
+## UI preview
+
+Static interactive mock (also useful offline):
+
+- [docs/preview/demo.html](docs/preview/demo.html)
 
 ## Docs
 
-- [docs/QUICKSTART.md](docs/QUICKSTART.md) — configure DeepSeek + OpenRouter + Ollama
-- [docs/LAB_MCP.md](docs/LAB_MCP.md) — register binary / Ghidra / PCAP MCP servers
-- [docs/MOBILE.md](docs/MOBILE.md) — APK, IPA, and PWA (GitHub Pages)
-- **PWA (when Pages enabled):** https://neox7z.github.io/neox-ai/
+- [docs/QUICKSTART.md](docs/QUICKSTART.md) — multi-engine setup (DeepSeek / OpenRouter / Ollama)
+- [docs/LAB_MCP.md](docs/LAB_MCP.md) — register MCP servers
+- [docs/MOBILE.md](docs/MOBILE.md) — PWA, Android, iOS notes
+- [docs/ROADMAP.md](docs/ROADMAP.md) — next phases
+- [STATUS.md](STATUS.md) — build verification status
 
 ## Develop from source
 
@@ -46,14 +62,16 @@ npm install
 npm run tauri dev
 ```
 
-Requires Node 20+, Rust 1.77+, and [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
+Requires **Node 20+**, **Rust 1.77+**, and [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+CI keeps shipping desktop packages on every push to `main` via **Neox AI Remote Build** (matrix: `ubuntu-latest`, `windows-latest`, `macos-latest`).
 
 ## Security
 
-- MCP servers start untrusted; trust explicitly before connect
-- Interrupted agent runs are not auto-resumed
-- Lab tools are for **authorized** analysis only
-- You are responsible for endpoints, keys, and system instructions you configure
+- MCP servers start **untrusted** — Trust → Enable → Connect
+- Lab / Windows tools are for **authorized** hosts and data only
+- You own endpoints, keys, and system instructions you configure
+- PWA key storage is browser-local and weaker than the OS keyring
 
 ## License
 
