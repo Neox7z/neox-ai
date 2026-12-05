@@ -8,7 +8,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4.1.7
@@ -34,54 +34,51 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
+      - name: Setup Android SDK (no legacy tools package)
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125
 
-      - name: Install NDK
+      - name: Export ANDROID / NDK env
         run: |
-          sdkmanager --install "ndk;27.0.12077973" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          if [ -d "$ANDROID_HOME/ndk" ]; then
-            NDK_PATH=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | head -1)
-            if [ -n "$NDK_PATH" ]; then
-              echo "NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
-            fi
+          echo "ANDROID_HOME=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          NDK_PATH=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | head -1 || true)
+          if [ -n "$NDK_PATH" ]; then
+            echo "NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+            echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           fi
+          echo "SDK=$ANDROID_HOME NDK=$NDK_PATH"
 
-      - name: Install Rust
+      - name: Install Rust + Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
-      - name: Install Linux build deps
+      - name: Install Linux deps
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file libssl-dev unzip
 
-      - name: Android init if missing
-        continue-on-error: true
-        run: |
-          if [ ! -d src-tauri/gen/android ]; then
-            npx tauri android init --ci || npx tauri android init || true
-          fi
-          ls -la src-tauri/gen/android 2>/dev/null || echo "gen/android still missing"
-
-      - name: Android build debug APK
-        id: apk
-        continue-on-error: true
+      - name: tauri android init
         run: |
           if [ -d src-tauri/gen/android ]; then
-            npx tauri android build --debug
+            echo "gen/android already present"
           else
-            echo "Skip APK: run npx tauri android init locally and commit gen/android for CI APKs"
-            exit 1
+            npx tauri android init --ci
           fi
+          test -d src-tauri/gen/android
+
+      - name: tauri android build (debug APK)
+        run: npx tauri android build --debug
 
       - name: Collect APKs
         if: always()
         run: |
           mkdir -p artifacts-apk
-          find src-tauri/gen/android -name "*.apk" -type f 2>/dev/null | while read f; do cp -v "$f" artifacts-apk/; done
+          find src-tauri/gen/android -name "*.apk" -type f 2>/dev/null | while read -r f; do
+            cp -v "$f" "artifacts-apk/"
+          done
           ls -la artifacts-apk || true
 
       - name: Upload APK artifact
