@@ -19,6 +19,7 @@ const MODES: { id: ExecutionMode; label: string }[] = [
 export function ChatView() {
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const [mode, setMode] = useState<ExecutionMode>("balanced");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -64,6 +65,9 @@ export function ChatView() {
 
     const conv = ensureConversation();
     setInput("");
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
     setIsStreaming(true);
 
     const userMsg: Message = {
@@ -89,6 +93,7 @@ export function ChatView() {
         providerId: conv.providerId || settings.defaultProviderId,
         providers,
         customSystemPrompt: settings.customSystemPrompt,
+        signal: ac.signal,
         onStream: (partial) => {
           // Live update during streaming
           const withPartial = [
@@ -122,6 +127,10 @@ export function ChatView() {
       }
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
+      if (/cancelad|aborted|AbortError/i.test(raw)) {
+        // Stop pressed — no error bubble required
+        return;
+      }
       const friendly =
         /api key|ajustes|provider|load failed|failed to fetch|401|403/i.test(raw)
           ? raw.includes("Ajustes")
@@ -239,7 +248,10 @@ export function ChatView() {
           />
           {isStreaming ? (
             <button
-              onClick={() => setIsStreaming(false)}
+              onClick={() => {
+                abortRef.current?.abort();
+                setIsStreaming(false);
+              }}
               className="neox-btn-danger p-2"
               title="Stop"
             >

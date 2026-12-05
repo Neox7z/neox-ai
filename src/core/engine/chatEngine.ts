@@ -9,6 +9,8 @@ export interface ChatRequest {
   providers: ProviderConfig[];
   onStream?: (partial: string) => void;
   customSystemPrompt?: string;
+  /** Abort in-flight provider HTTP when the user presses Stop */
+  signal?: AbortSignal;
 }
 
 /**
@@ -69,6 +71,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
           content: m.content,
         })),
         onStream,
+        signal: req.signal,
       });
       content = result.content;
       inputTokens = result.inputTokens;
@@ -94,6 +97,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
         ],
         stream: !!req.onStream,
         onStream,
+        signal: req.signal,
       });
       content = result.content;
       inputTokens = result.inputTokens;
@@ -109,6 +113,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
         })),
         stream: !!req.onStream,
         onStream,
+        signal: req.signal,
       });
       content = result.content;
       inputTokens = result.inputTokens;
@@ -239,6 +244,7 @@ async function callGeminiGenerateContent(opts: {
   system: string;
   messages: { role: string; content: string }[];
   onStream?: (p: string) => void;
+  signal?: AbortSignal;
 }): Promise<OpenAICompatibleResult> {
   let model = opts.model.trim();
   if (model.startsWith("models/")) model = model.slice(7);
@@ -274,8 +280,12 @@ async function callGeminiGenerateContent(opts: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: opts.signal,
     });
   } catch (e) {
+    if (opts.signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) {
+      throw new Error("Generación cancelada.");
+    }
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[neox/chat] Gemini network error", msg);
     throw new Error(
@@ -319,6 +329,7 @@ async function callOpenAICompatible(opts: {
   messages: { role: string; content: string }[];
   stream: boolean;
   onStream?: (p: string) => void;
+  signal?: AbortSignal;
 }): Promise<OpenAICompatibleResult> {
   const url = resolveChatCompletionsUrl(opts.baseUrl, opts.providerType);
   const headers: Record<string, string> = {
@@ -349,8 +360,12 @@ async function callOpenAICompatible(opts: {
         stream: opts.stream,
         max_tokens: 2048,
       }),
+      signal: opts.signal,
     });
   } catch (e) {
+    if (opts.signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) {
+      throw new Error("Generación cancelada.");
+    }
     const msg = e instanceof Error ? e.message : String(e);
     if (/load failed|failed to fetch|networkerror|network request failed/i.test(msg)) {
       throw new Error(
@@ -428,22 +443,32 @@ async function callAnthropic(opts: {
   messages: { role: string; content: string }[];
   stream: boolean;
   onStream?: (p: string) => void;
+  signal?: AbortSignal;
 }): Promise<OpenAICompatibleResult> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": opts.apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: opts.model,
-      system: opts.system,
-      messages: opts.messages,
-      max_tokens: 2048,  // free-tier safe (OpenRouter ~4000 cap)
-      stream: opts.stream,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": opts.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        system: opts.system,
+        messages: opts.messages,
+        max_tokens: 2048,
+        stream: opts.stream,
+      }),
+      signal: opts.signal,
+    });
+  } catch (e) {
+    if (opts.signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) {
+      throw new Error("Generación cancelada.");
+    }
+    throw e;
+  }
 
   if (!res.ok) {
     const text = await res.text();
