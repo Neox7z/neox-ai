@@ -40,6 +40,7 @@ const PROVIDER_PRESETS: {
   {
     id: "google",
     name: "Google Gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     defaultModels: [
       { id: "gemini-2.0-flash", name: "Gemini 2.0 Flash", providerId: "google", capabilities: ["chat", "vision", "tools", "streaming"], contextWindow: 1000000 },
       { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", providerId: "google", capabilities: ["chat", "vision", "tools", "streaming", "reasoning"], contextWindow: 1000000 },

@@ -59,7 +59,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   let outputTokens = 0;
 
   try {
-    if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek" || provider.providerId === "custom") {
+    if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek" || provider.providerId === "custom" || provider.providerId === "google") {
       const result = await callOpenAICompatible({
         baseUrl: (provider.baseUrl || getDefaultBaseUrl(provider.providerId)).replace(/\/+$/, ""),
         apiKey: await resolveApiKey(provider),
@@ -156,8 +156,13 @@ function getDefaultBaseUrl(providerId: string): string {
       return "https://api.groq.com/openai/v1";
     case "deepseek":
       return "https://api.deepseek.com/v1";
+    case "google":
+      // Gemini OpenAI-compatible surface
+      return "https://generativelanguage.googleapis.com/v1beta/openai";
     default:
-      return "https://api.openai.com/v1";
+      throw new Error(
+        `No default base URL for provider type "${providerId}". Set Base URL in Settings → Providers.`
+      );
   }
 }
 
@@ -197,7 +202,7 @@ async function callOpenAICompatible(opts: {
       model: opts.model,
       messages: opts.messages,
       stream: opts.stream,
-      max_tokens: 2048,
+      max_tokens: 2048,  // free-tier safe (OpenRouter ~4000 cap)
     }),
   });
 
@@ -265,7 +270,7 @@ async function callAnthropic(opts: {
       model: opts.model,
       system: opts.system,
       messages: opts.messages,
-      max_tokens: 2048,
+      max_tokens: 2048,  // free-tier safe (OpenRouter ~4000 cap)
       stream: opts.stream,
     }),
   });
