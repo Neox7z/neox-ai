@@ -1,0 +1,71 @@
+name: Neox AI Mobile (iOS)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.1.7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4.0.2
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,x86_64-apple-ios,aarch64-apple-ios-sim
+
+      - name: iOS init if missing
+        continue-on-error: true
+        run: |
+          if [ ! -d src-tauri/gen/apple ]; then
+            npx tauri ios init --ci || npx tauri ios init || true
+          fi
+          ls -la src-tauri/gen/apple 2>/dev/null || echo "gen/apple still missing"
+
+      - name: iOS build
+        id: ios_build
+        continue-on-error: true
+        run: |
+          if [ -d src-tauri/gen/apple ]; then
+            npx tauri ios build --debug || npx tauri ios build || true
+          else
+            echo "Skip IPA: need local npx tauri ios init (Xcode project)"
+            exit 1
+          fi
+
+      - name: Collect iOS products
+        if: always()
+        run: |
+          mkdir -p artifacts-ios
+          find src-tauri/gen/apple -type f \( -name "*.ipa" -o -name "*.app" \) 2>/dev/null | head -20
+          find . -name "*.ipa" -type f 2>/dev/null | while read f; do cp -v "$f" artifacts-ios/; done
+          # zip .app bundles if any
+          find src-tauri/gen/apple -type d -name "*.app" 2>/dev/null | while read d; do
+            base=$(basename "$d")
+            (cd "$(dirname "$d")" && zip -r "$GITHUB_WORKSPACE/artifacts-ios/${base}.zip" "$base") || true
+          done
+          ls -la artifacts-ios || true
+
+      - name: Upload iOS artifact
+        if: always()
+        uses: actions/upload-artifact@v4.3.3
+        with:
+          name: neox-ai-ios
+          path: artifacts-ios/
+          if-no-files-found: ignore

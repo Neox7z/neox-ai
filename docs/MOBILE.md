@@ -1,74 +1,77 @@
-# Neox AI — Mobile (Android / iOS)
+# Neox AI — Mobile (APK · IPA · PWA)
 
-Neox is primarily a **desktop** Tauri 2 workstation. Mobile builds are an **experimental** track so the same React UI can run on phones with a chat-first experience.
+Three ways to use Neox on a phone. **Terminal, Windows MCP, Ghidra, and driver tools stay desktop-only.**
 
-## What works on mobile
+| Path | What you get | Best for |
+|------|----------------|----------|
+| **PWA** | Installable web app (chat + providers) | iPhone / Android **today** |
+| **APK** | Native Android package | Android sideload |
+| **IPA** | iOS package | Sideload with AltStore / Sideloadly / Mac |
 
-| Feature | Android | iOS |
-|---------|---------|-----|
-| Chat UI (responsive) | Yes (goal) | Yes (goal) |
-| Multi-provider API chat | Yes (HTTPS) | Yes (HTTPS) |
-| Custom system prompt | Yes | Yes |
-| Native terminal / Windows MCP | **No** | **No** |
-| Ghidra / driver tools | **No** | **No** |
-| Full multi-agent + local SQLite | Partial (platform limits) | Partial |
+---
 
-**iOS** cannot host arbitrary external process MCP servers or a full desktop terminal. Treat mobile as **remote brain + chat**, not as a replacement for the Windows/Linux lab host.
+## 1) PWA (recommended while you only have a phone)
 
-## Configuration in this repo
+After **Deploy PWA (GitHub Pages)** runs green on `main`:
 
-- Bundle id: `ai.neox.app` (`src-tauri/tauri.conf.json`)
-- Android overrides: `src-tauri/tauri.android.conf.json` (`minSdkVersion` 24)
-- iOS overrides: `src-tauri/tauri.ios.conf.json` (minimum 14.0)
-- UI: `MobileNav` + `md:` breakpoints; main content uses `pt-12 pb-14` on small screens
+1. On the phone open: **https://neox7z.github.io/neox-ai/**
+2. **iPhone (Safari):** Share → **Add to Home Screen**  
+3. **Android (Chrome):** Menu → **Install app** / **Add to Home screen**
 
-## Build Android APK (on a dev machine)
+You get the responsive chat UI and can configure API providers in Settings. No native terminal.
 
-Requirements: Linux or macOS, Node 20+, Rust, JDK 17+, Android SDK + NDK.
+> First time: GitHub → repo **Settings → Pages** → Source **GitHub Actions** (required once).
 
+---
+
+## 2) Android APK
+
+### From GitHub Actions
+1. Actions → **Neox AI Mobile (Android)** → latest run  
+2. Download artifact **`neox-ai-android-apk`** (if the job produced APKs)  
+3. On the phone: allow install from unknown sources → open the `.apk`
+
+### Locally (most reliable APK)
 ```bash
-git clone https://github.com/Neox7z/neox-ai.git
-cd neox-ai
 npm install
-
-# One-time: generate the Android Studio project
-npx tauri android init
-
-# Debug APK
+npx tauri android init    # once
 npx tauri android build --debug
 ```
+Find the APK under `src-tauri/gen/android/**/outputs/**/*.apk`.
 
-APK output is under `src-tauri/gen/android/` (Gradle `outputs/apk/...`).
+CI can only upload an APK after `gen/android` exists (from `tauri android init`). Until that project is generated, CI still uploads **`neox-ai-mobile-web-dist`**.
 
-Install on a device:
+---
 
-1. Enable **Install unknown apps** for your file manager / browser  
-2. Copy the APK to the phone and open it  
-3. Or: `adb install -r path/to/app-debug.apk`
+## 3) iOS IPA / app bundle
 
-## CI
+### From GitHub Actions
+1. Actions → **Neox AI Mobile (iOS)** (`macos-latest`)  
+2. Download artifact **`neox-ai-ios`** when present  
 
-Workflow: `.github/workflows/build-mobile.yml`
+Unsigned CI builds may need re-signing on a Mac. Install options: **AltStore**, **Sideloadly**, or Xcode on a developer machine.
 
-- Always builds the **frontend** (`dist/`) for mobile-sized layout validation  
-- **Attempts** `tauri android init` + APK build when the environment allows  
-- Full APK production is more reliable **locally** after `android init` commits `gen/android` (optional, large)
-
-## iOS
-
-Requires **macOS + Xcode**. From the project:
-
+### Locally (Mac + Xcode)
 ```bash
+npm install
 npx tauri ios init
 npx tauri ios build
 ```
 
-Distribute via TestFlight / sideload tooling you already use. Not covered by Ubuntu CI.
+---
 
-## Preview without a phone build
+## Config in repo
 
-Open the static mockup: [docs/preview/demo.html](preview/demo.html) (GitHub → Raw / download).
+- Identifier: `ai.neox.app`
+- `src-tauri/tauri.android.conf.json` / `tauri.ios.conf.json`
+- PWA: `vite-plugin-pwa` in `vite.config.ts` (manifest + service worker)
+- Workflows:
+  - `.github/workflows/build-mobile.yml` — Android
+  - `.github/workflows/build-ios.yml` — iOS
+  - `.github/workflows/deploy-web.yml` — GitHub Pages PWA
 
-## Security note
+## Limits (all mobile paths)
 
-Mobile builds still talk to whatever API keys you enter. Prefer OS secure storage when the Tauri plugins are available; do not ship secrets in the APK.
+- No Windows tools MCP, no host terminal lab, no Ghidra on device  
+- Chat + cloud/local HTTP API providers only  
+- You are responsible for API keys entered on the device  

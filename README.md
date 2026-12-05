@@ -34,7 +34,8 @@ Artifacts expire after the retention period set on the repo; re-run the workflow
 
 - [docs/QUICKSTART.md](docs/QUICKSTART.md) — configure DeepSeek + OpenRouter + Ollama
 - [docs/LAB_MCP.md](docs/LAB_MCP.md) — register binary / Ghidra / PCAP MCP servers
-- [docs/MOBILE.md](docs/MOBILE.md) — Android / iOS experimental builds and limits
+- [docs/MOBILE.md](docs/MOBILE.md) — APK, IPA, and PWA (GitHub Pages)
+- **PWA (when Pages enabled):** https://neox7z.github.io/neox-ai/
 
 ## Develop from source
 
