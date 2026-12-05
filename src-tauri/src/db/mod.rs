@@ -46,6 +46,22 @@ impl Database {
         Ok(db)
     }
 
+    /// Isolated in-memory DB for unit tests (avoids SQLITE_BUSY on parallel runners).
+    #[cfg(test)]
+    pub fn open_in_memory() -> DbResult<Self> {
+        let conn = Connection::open_in_memory()?;
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             PRAGMA busy_timeout = 5000;",
+        )?;
+        let db = Self {
+            conn: Mutex::new(conn),
+            path: PathBuf::from(":memory:"),
+        };
+        db.migrate()?;
+        Ok(db)
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }

@@ -5,15 +5,29 @@
 #[cfg(test)]
 mod tests {
     use crate::db::{ConversationRow, Database, MessageRow, ProviderRow};
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    static TEST_SEQ: AtomicU64 = AtomicU64::new(1);
+
+    /// Each test gets a private in-memory connection (no shared file → no SQLITE_BUSY).
     fn tmp_db() -> Database {
-        let ts = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("neox_test_{}.db", ts));
-        Database::open(&path).expect("open test db")
+        match Database::open_in_memory() {
+            Ok(db) => db,
+            Err(_) => {
+                // Fallback: unique on-disk path (nanos + counter + thread)
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos();
+                let n = TEST_SEQ.fetch_add(1, Ordering::SeqCst);
+                let tid = format!("{:?}", std::thread::current().id());
+                let safe: String = tid.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+                let path = std::env::temp_dir().join(format!("neox_test_{}_{}_{}.db", ts, n, safe));
+                let _ = std::fs::remove_file(&path);
+                Database::open(&path).expect("open test db")
+            }
+        }
     }
 
     #[test]
@@ -104,7 +118,6 @@ mod tests {
         let list = db.list_providers().unwrap();
         assert_eq!(list.len(), 1);
         assert!(list[0].models_json.as_ref().unwrap().contains("gpt-4o"));
-        // Ensure no accidental key field exists in the row type
         db.delete_provider("prov1").unwrap();
         assert!(db.list_providers().unwrap().is_empty());
     }
