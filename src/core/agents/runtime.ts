@@ -31,6 +31,8 @@ export interface RunAgentRequest {
   onStep?: (step: AgentStep) => void;
   onStream?: (partial: string) => void;
   onConfirm?: (info: { toolId: string; risk: string; arguments: Record<string, unknown> }) => Promise<boolean>;
+  /** Aborts in-flight model HTTP when the user presses Stop */
+  signal?: AbortSignal;
 }
 
 export interface RunAgentResult {
@@ -129,6 +131,10 @@ export async function runAgent(req: RunAgentRequest): Promise<RunAgentResult> {
 
   try {
     while (iterations < limits.maxIterations) {
+      if (req.signal?.aborted) {
+        pushStep({ type: "result", content: "Cancelled by user.", status: "error" });
+        break;
+      }
       if (Date.now() - loopStart > limits.maxTotalDurationMs) {
         pushStep({ type: "result", content: "Tool loop exceeded max duration.", status: "error" });
         break;
@@ -144,6 +150,7 @@ export async function runAgent(req: RunAgentRequest): Promise<RunAgentResult> {
         providerId: req.providerId || req.agent.providerId,
         providers: req.providers,
         onStream: iterations === 1 ? req.onStream : undefined,
+        signal: req.signal,
       });
       assistantMsg.agentId = req.agent.id;
       messages.push(assistantMsg);

@@ -39,7 +39,10 @@ export interface CoordinateRequest {
   limits?: Partial<MultiAgentLimits>;
   onEvent?: (e: MultiAgentEvent) => void;
   onStream?: (partial: string) => void;
+  /** Legacy cancel flag (executionStore) */
   signal?: { cancelled: boolean };
+  /** Aborts in-flight provider fetches for main + subagents */
+  abortSignal?: AbortSignal;
 }
 
 export interface CoordinateResult {
@@ -57,8 +60,8 @@ function emit(
   appendEvent(event.taskId, full);
 }
 
-function isCancelled(signal?: { cancelled: boolean }) {
-  return !!signal?.cancelled;
+function isCancelled(signal?: { cancelled: boolean }, abort?: AbortSignal) {
+  return !!signal?.cancelled || !!abort?.aborted;
 }
 
 /**
@@ -147,7 +150,8 @@ Rules:
     providers: req.providers,
     skills: req.skills,
     permissionProfile: req.permissionProfile,
-  });
+      signal: req.abortSignal,
+    });
 
   const parsed = parsePlanJson(message.content);
   if (parsed) return parsed;
@@ -164,13 +168,14 @@ async function runPool<T>(
   items: T[],
   concurrency: number,
   worker: (item: T, index: number) => Promise<void>,
-  signal?: { cancelled: boolean }
+  signal?: { cancelled: boolean },
+  abort?: AbortSignal
 ) {
   let idx = 0;
   const runners: Promise<void>[] = [];
   async function next(): Promise<void> {
     while (idx < items.length) {
-      if (isCancelled(signal)) return;
+      if (isCancelled(signal, abort)) return;
       const i = idx++;
       await worker(items[i], i);
     }
@@ -227,6 +232,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
       permissionProfile: req.permissionProfile,
       workspaceRoot: req.workspaceRoot,
       onStream: req.onStream,
+      signal: req.abortSignal,
     });
     task.status = "completed";
     task.finishedAt = new Date().toISOString();
@@ -237,7 +243,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
   }
 
   // --- Plan ---
-  if (isCancelled(req.signal)) {
+  if (isCancelled(req.signal, req.abortSignal)) {
     task.status = "cancelled";
     task.finishedAt = new Date().toISOString();
     return {
@@ -274,6 +280,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
       permissionProfile: req.permissionProfile,
       workspaceRoot: req.workspaceRoot,
       onStream: req.onStream,
+      signal: req.abortSignal,
     });
     task.status = "completed";
     task.finishedAt = new Date().toISOString();
@@ -316,7 +323,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
   const failed = new Set<string>();
 
   const tryRunSubtask = async (st: AgentSubtask) => {
-    if (isCancelled(req.signal)) {
+    if (isCancelled(req.signal, req.abortSignal)) {
       st.status = "cancelled";
       return;
     }
@@ -367,6 +374,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
           maxIterations: 6,
           maxTotalDurationMs: limits.perAgentTimeoutMs,
         },
+        signal: req.abortSignal,
       });
       st.result = message.content;
       st.toolCalls = toolResults.length;
@@ -406,7 +414,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
   while (
     task.subtasks.some((s) => s.status === "pending" || s.status === "running")
   ) {
-    if (isCancelled(req.signal)) {
+    if (isCancelled(req.signal, req.abortSignal)) {
       task.subtasks.forEach((s) => {
         if (s.status === "pending" || s.status === "running") s.status = "cancelled";
       });
@@ -421,7 +429,7 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
       await new Promise((r) => setTimeout(r, 100));
       continue;
     }
-    await runPool(ready, limits.maxConcurrency, (st) => tryRunSubtask(st), req.signal);
+    await runPool(ready, limits.maxConcurrency, (st) => tryRunSubtask(st), req.signal, req.abortSignal);
   }
 
   // Consolidate
@@ -458,7 +466,8 @@ ${reportParts.join("\n\n")}`;
     skills: req.skills,
     permissionProfile: req.permissionProfile,
     onStream: req.onStream,
-  });
+      signal: req.abortSignal,
+    });
 
   const anyFailed = task.subtasks.some((s) => s.status === "failed");
   task.status =

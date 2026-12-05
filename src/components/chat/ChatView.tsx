@@ -130,6 +130,7 @@ export function ChatView() {
           mode,
           onStream,
           signal: cancelBridge,
+          abortSignal: ac.signal,
         });
         setActiveTaskId(result.task.id);
         assistantMsg = result.message;
