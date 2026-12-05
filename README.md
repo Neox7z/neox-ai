@@ -34,6 +34,7 @@ Artifacts expire after the retention period set on the repo; re-run the workflow
 
 - [docs/QUICKSTART.md](docs/QUICKSTART.md) — configure DeepSeek + OpenRouter + Ollama
 - [docs/LAB_MCP.md](docs/LAB_MCP.md) — register binary / Ghidra / PCAP MCP servers
+- [docs/MOBILE.md](docs/MOBILE.md) — Android / iOS experimental builds and limits
 
 ## Develop from source
 

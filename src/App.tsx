@@ -71,17 +71,17 @@ function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-surface-950">
+    <div className="flex h-[100dvh] w-screen max-w-[100vw] overflow-hidden bg-surface-950">
       {/* Desktop Sidebar */}
-      <div className="hidden md:flex">
+      <div className="hidden md:flex shrink-0">
         <Sidebar collapsed={sidebarCollapsed} />
       </div>
 
-      {/* Mobile Navigation */}
+      {/* Mobile top bar + bottom nav */}
       <MobileNav />
 
-      {/* Main Content */}
-      <main className="flex flex-1 flex-col overflow-hidden">
+      {/* Main Content — top/bottom offsets for mobile chrome */}
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden pt-12 pb-14 md:pt-0 md:pb-0">
         {renderView()}
       </main>
     </div>

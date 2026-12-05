@@ -199,7 +199,7 @@ export function ChatView() {
       </div>
 
       {/* Input */}
-      <div className="shrink-0 border-t border-surface-800 p-3 md:p-4">
+      <div className="shrink-0 border-t border-surface-800 p-2 sm:p-3 md:p-4 safe-area-pb">
         <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-surface-700 bg-surface-900 p-2">
           <button className="neox-btn-ghost p-2" title="Attach (coming soon)">
             <Paperclip className="h-4 w-4" />

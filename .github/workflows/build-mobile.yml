@@ -1,0 +1,99 @@
+name: Neox AI Mobile (Android)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+      - ".github/workflows/build-mobile.yml"
+  workflow_dispatch:
+
+# Android project (src-tauri/gen/android) is normally created by:
+#   npx tauri android init
+# Full APK build needs JDK + Android SDK + NDK and that generated project.
+# This workflow prepares the frontend and attempts init/build when possible.
+
+jobs:
+  android-prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.1.7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4.0.2
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Build frontend (mobile web assets)
+        run: npm run build
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Install Tauri CLI deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Try Android init + debug APK
+        id: android_build
+        continue-on-error: true
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -e
+          if [ ! -d src-tauri/gen/android ]; then
+            echo "No gen/android yet — running tauri android init (non-interactive best effort)"
+            npx tauri android init <<'ANSWERS' || npx tauri android init --ci 2>/dev/null || true
+ANSWERS
+          fi
+          if [ -d src-tauri/gen/android ]; then
+            npx tauri android build --debug || npx tauri android build
+          else
+            echo "Android project not generated in CI. Run locally: npx tauri android init && npx tauri android build"
+            exit 1
+          fi
+
+      - name: Upload APK if present
+        if: success() || steps.android_build.outcome == 'success'
+        uses: actions/upload-artifact@v4.3.3
+        with:
+          name: neox-ai-android-apk
+          path: |
+            src-tauri/gen/android/**/apk/**/*.apk
+            src-tauri/gen/android/**/outputs/**/*.apk
+          if-no-files-found: ignore
+
+      - name: Upload web dist (always)
+        uses: actions/upload-artifact@v4.3.3
+        with:
+          name: neox-ai-mobile-web-dist
+          path: dist/
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          echo "Frontend mobile assets: dist/ uploaded."
+          echo "Full APK requires local 'tauri android init' once; see docs/MOBILE.md"

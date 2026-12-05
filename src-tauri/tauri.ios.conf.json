@@ -1,0 +1,9 @@
+{
+  "identifier": "ai.neox.app",
+  "productName": "Neox AI",
+  "bundle": {
+    "iOS": {
+      "minimumSystemVersion": "14.0"
+    }
+  }
+}

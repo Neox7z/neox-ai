@@ -1,0 +1,19 @@
+{
+  "identifier": "ai.neox.app",
+  "productName": "Neox AI",
+  "bundle": {
+    "android": {
+      "minSdkVersion": 24,
+      "autoIncrementVersionCode": true
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Neox AI",
+        "fullscreen": true,
+        "resizable": false
+      }
+    ]
+  }
+}
