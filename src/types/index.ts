@@ -35,7 +35,7 @@ export type ExecutionMode =
 
 export type PermissionProfile = "read-only" | "assisted" | "developer" | "lab" | "custom";
 
-export type AgentStatus = "idle" | "thinking" | "planning" | "executing" | "waiting" | "error" | "completed";
+export type AgentStatus = "idle" | "thinking" | "planning" | "executing" | "waiting" | "error" | "completed" | "cancelled";
 
 export type TaskStatus = "pending" | "running" | "paused" | "completed" | "failed" | "cancelled";
 

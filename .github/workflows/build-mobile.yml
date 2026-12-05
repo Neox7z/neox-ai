@@ -26,7 +26,7 @@ jobs:
 
       - name: Install frontend dependencies
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install --legacy-peer-deps
 
       - name: TypeScript check
         run: npx tsc --noEmit

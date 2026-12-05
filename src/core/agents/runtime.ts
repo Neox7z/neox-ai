@@ -133,6 +133,14 @@ export async function runAgent(req: RunAgentRequest): Promise<RunAgentResult> {
     while (iterations < limits.maxIterations) {
       if (req.signal?.aborted) {
         pushStep({ type: "result", content: "Cancelled by user.", status: "error" });
+        finalMessage = {
+          id: crypto.randomUUID(),
+          conversationId: req.conversationId,
+          role: "assistant",
+          content: "Generación cancelada.",
+          createdAt: new Date().toISOString(),
+          agentId: req.agent.id,
+        };
         break;
       }
       if (Date.now() - loopStart > limits.maxTotalDurationMs) {
@@ -208,13 +216,15 @@ export async function runAgent(req: RunAgentRequest): Promise<RunAgentResult> {
     if (!finalMessage) {
       finalMessage = [...messages].reverse().find((m) => m.role === "assistant") || {
         id: crypto.randomUUID(), conversationId: req.conversationId, role: "assistant" as const,
-        content: "Reached tool-loop limits.", createdAt: new Date().toISOString(), agentId: req.agent.id,
+        content: req.signal?.aborted ? "Cancelled by user." : "Reached tool-loop limits.",
+        createdAt: new Date().toISOString(), agentId: req.agent.id,
       };
     }
 
+    const runStatus = req.signal?.aborted ? "cancelled" : "completed";
     return {
       run: {
-        id: runId, agentId: req.agent.id, conversationId: req.conversationId, status: "completed",
+        id: runId, agentId: req.agent.id, conversationId: req.conversationId, status: runStatus as "completed" | "cancelled",
         input: req.input, output: finalMessage.content, steps, startedAt, finishedAt: new Date().toISOString(),
       },
       message: finalMessage,
@@ -222,7 +232,37 @@ export async function runAgent(req: RunAgentRequest): Promise<RunAgentResult> {
     };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    pushStep({ type: "result", content: `Error: ${error}`, status: "error" });
+    const cancelled =
+      req.signal?.aborted || /cancelad|aborted|AbortError/i.test(error);
+    pushStep({
+      type: "result",
+      content: cancelled ? "Cancelled by user." : `Error: ${error}`,
+      status: "error",
+    });
+    if (cancelled) {
+      return {
+        run: {
+          id: runId,
+          agentId: req.agent.id,
+          conversationId: req.conversationId,
+          status: "cancelled",
+          input: req.input,
+          output: "Generación cancelada.",
+          steps,
+          startedAt,
+          finishedAt: new Date().toISOString(),
+        },
+        message: {
+          id: crypto.randomUUID(),
+          conversationId: req.conversationId,
+          role: "assistant",
+          content: "Generación cancelada.",
+          createdAt: new Date().toISOString(),
+          agentId: req.agent.id,
+        },
+        toolResults: allToolResults,
+      };
+    }
     throw Object.assign(new Error(error), {
       run: {
         id: runId, agentId: req.agent.id, conversationId: req.conversationId, status: "error" as const,

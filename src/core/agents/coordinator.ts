@@ -432,7 +432,28 @@ export async function coordinate(req: CoordinateRequest): Promise<CoordinateResu
     await runPool(ready, limits.maxConcurrency, (st) => tryRunSubtask(st), req.signal, req.abortSignal);
   }
 
-  // Consolidate
+  // Consolidate — skip if cancelled
+  if (isCancelled(req.signal, req.abortSignal)) {
+    task.status = "cancelled";
+    task.finishedAt = new Date().toISOString();
+    for (const s of task.subtasks) {
+      if (s.status === "pending" || s.status === "running") s.status = "cancelled";
+    }
+    emit(req.onEvent, { type: "cancel", taskId, message: "Cancelled before consolidate" });
+    upsertExecution(task);
+    return {
+      task,
+      message: {
+        id: crypto.randomUUID(),
+        conversationId: req.conversationId,
+        role: "assistant",
+        content: "Task cancelled.",
+        createdAt: new Date().toISOString(),
+        agentId: req.mainAgent.id,
+      },
+    };
+  }
+
   emit(req.onEvent, {
     type: "consolidate",
     taskId,

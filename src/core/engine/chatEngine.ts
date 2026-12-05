@@ -127,7 +127,8 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ],
         onStream,
-      });
+        signal: req.signal,
+    });
       content = result.content;
     } else {
       throw new Error(`Provider type "${provider.providerId}" is not yet implemented in the client engine.`);
@@ -519,16 +520,26 @@ async function callOllama(opts: {
   model: string;
   messages: { role: string; content: string }[];
   onStream?: (p: string) => void;
+  signal?: AbortSignal;
 }): Promise<{ content: string }> {
-  const res = await fetch(`${opts.baseUrl}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: opts.model,
-      messages: opts.messages,
-      stream: !!opts.onStream,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${opts.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: opts.model,
+        messages: opts.messages,
+        stream: !!opts.onStream,
+      }),
+      signal: opts.signal,
+    });
+  } catch (e) {
+    if (opts.signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) {
+      throw new Error("Generación cancelada.");
+    }
+    throw e;
+  }
 
   if (!res.ok) {
     throw new Error(`Ollama error ${res.status}: is the server running?`);
