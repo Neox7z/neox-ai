@@ -64,6 +64,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
         baseUrl: (provider.baseUrl || getDefaultBaseUrl(provider.providerId)).replace(/\/+$/, ""),
         apiKey: await resolveApiKey(provider),
         model: model.id,
+        providerType: provider.providerId,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
@@ -174,7 +175,12 @@ async function resolveApiKey(provider: ProviderConfig): Promise<string> {
       "No hay API Key configurada para este proveedor. Ve a Ajustes para agregarla."
     );
   }
-  return String(key).trim();
+  // Strip common paste mistakes (quotes, Bearer prefix, whitespace)
+  let cleaned = String(key).trim().replace(/^["']|["']$/g, "");
+  if (/^bearer\s+/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^bearer\s+/i, "").trim();
+  }
+  return cleaned;
 }
 
 interface OpenAICompatibleResult {
@@ -187,18 +193,39 @@ async function callOpenAICompatible(opts: {
   baseUrl: string;
   apiKey: string;
   model: string;
+  providerType?: string;
   messages: { role: string; content: string }[];
   stream: boolean;
   onStream?: (p: string) => void;
 }): Promise<OpenAICompatibleResult> {
+  const base = opts.baseUrl.replace(/\/+$/, "");
+  const url = `${base}/chat/completions`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${opts.apiKey}`,
+  };
+  // Gemini (Google AI Studio keys) accept Bearer and/or x-goog-api-key
+  if (opts.providerType === "google") {
+    headers["x-goog-api-key"] = opts.apiKey;
+  }
+
+  const keyPreview =
+    opts.apiKey.length <= 8
+      ? "(short)"
+      : `${opts.apiKey.slice(0, 4)}…${opts.apiKey.slice(-4)} (len=${opts.apiKey.length})`;
+  console.debug("[neox/chat]", {
+    providerType: opts.providerType || "openai-compatible",
+    url,
+    model: opts.model,
+    auth: "Bearer + " + (opts.providerType === "google" ? "x-goog-api-key" : "Bearer-only"),
+    keyPreview,
+  });
+
   let res: Response;
   try {
-    res = await fetch(`${opts.baseUrl}/chat/completions`, {
+    res = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${opts.apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
         model: opts.model,
         messages: opts.messages,
@@ -218,9 +245,15 @@ async function callOpenAICompatible(opts: {
 
   if (!res.ok) {
     const text = await res.text();
+    console.debug("[neox/chat] provider error", res.status, text.slice(0, 200));
     if (res.status === 401 || res.status === 403) {
       throw new Error(
         "No hay API Key configurada para este proveedor o la clave es inválida. Ve a Ajustes para agregarla."
+      );
+    }
+    if (res.status === 400 && /api key|auth|invalid.?argument|INVALID_ARGUMENT/i.test(text)) {
+      throw new Error(
+        "Gemini rechazó la API Key (400). En Ajustes → Providers pega una clave de Google AI Studio (AIza…) en el proveedor Google, sin comillas ni prefijo Bearer."
       );
     }
     throw new Error(`Provider error ${res.status}: ${text.slice(0, 300)}`);
