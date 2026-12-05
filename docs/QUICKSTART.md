@@ -74,3 +74,10 @@ Eres responsable de las instrucciones y de los endpoints que configures. Trabaja
 ## Artifacts
 
 Descarga builds de **Actions** (Linux / Windows / macOS) desde las ramas `main` o `ci/remote-build-setup`.
+
+
+## PWA / Safari notes
+
+- Gemini and OpenRouter APIs allow browser CORS from the client; no Vite proxy is required for those hosts.
+- If a key is restricted by **HTTP referrer** in Google Cloud / AI Studio, Safari may get 400 — create an unrestricted AI Studio key for testing.
+- OpenRouter: Base URL `https://openrouter.ai/api/v1`, model id e.g. `meta-llama/llama-3.3-70b-instruct:free`.

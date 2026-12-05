@@ -223,40 +223,125 @@ export async function resolveApiKey(providerId: string): Promise<string | null> 
   return null;
 }
 
+async function testProviderInBrowser(
+  configId: string,
+  providerType: string,
+  baseUrl?: string
+): Promise<{ ok: boolean; message: string; models: string[] | null }> {
+  const key = await resolveApiKey(configId);
+
+  if (providerType === "ollama") {
+    try {
+      const res = await fetch(`${baseUrl || "http://localhost:11434"}/api/tags`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      const models = (body.models || []).map((m: any) => m.name as string);
+      return {
+        ok: true,
+        message: `Ollama reachable — ${models.length} model(s)`,
+        models,
+      };
+    } catch (e) {
+      return { ok: false, message: `Cannot reach Ollama: ${e}`, models: null };
+    }
+  }
+
+  if (!key) {
+    return {
+      ok: false,
+      message: "No hay API Key guardada para este proveedor. Pégala y guarda de nuevo.",
+      models: null,
+    };
+  }
+
+  if (providerType === "google") {
+    try {
+      // Native listModels — works from browser when the key is valid
+      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url);
+      const text = await res.text();
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: `Gemini test ${res.status}: ${text.slice(0, 180)}`,
+          models: null,
+        };
+      }
+      const body = JSON.parse(text);
+      const models = (body.models || [])
+        .map((m: any) => String(m.name || "").replace(/^models\//, ""))
+        .filter(Boolean)
+        .slice(0, 40);
+      return {
+        ok: true,
+        message: `Gemini OK — ${models.length} model(s) visible`,
+        models,
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        message: `Gemini network/CORS error: ${e}`,
+        models: null,
+      };
+    }
+  }
+
+  // OpenAI-compatible (OpenRouter, DeepSeek, OpenAI, custom, Groq)
+  const defaults: Record<string, string> = {
+    openrouter: "https://openrouter.ai/api/v1",
+    openai: "https://api.openai.com/v1",
+    deepseek: "https://api.deepseek.com/v1",
+    groq: "https://api.groq.com/openai/v1",
+  };
+  let root = (baseUrl || defaults[providerType] || "").replace(/\/+$/, "");
+  if (!root) {
+    return { ok: false, message: "Falta Base URL para este proveedor.", models: null };
+  }
+  root = root.replace(/\/chat\/completions$/i, "");
+  const url = `${root}/models`;
+  try {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${key}`,
+    };
+    if (providerType === "openrouter") {
+      headers["HTTP-Referer"] = "https://neox7z.github.io/neox-ai/";
+      headers["X-Title"] = "Neox AI";
+    }
+    const res = await fetch(url, { headers });
+    const text = await res.text();
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: `Test ${res.status} ${url}: ${text.slice(0, 180)}`,
+        models: null,
+      };
+    }
+    const body = JSON.parse(text);
+    const models = (body.data || body.models || [])
+      .map((m: any) => m.id || m.name)
+      .filter(Boolean)
+      .slice(0, 40);
+    return {
+      ok: true,
+      message: `OK — ${models.length || "?"} model(s) from ${root}`,
+      models: models.length ? models : null,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      message: `Network/CORS error calling ${url}: ${e}`,
+      models: null,
+    };
+  }
+}
+
 export async function testProviderConnection(
   providerId: string,
   providerType: string,
   baseUrl?: string
 ) {
   if (!isTauri()) {
-    // Limited browser test for Ollama only
-    if (providerType === "ollama") {
-      try {
-        const res = await fetch(
-          `${baseUrl || "http://localhost:11434"}/api/tags`
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = await res.json();
-        const models = (body.models || []).map((m: any) => m.name);
-        return {
-          ok: true,
-          message: `Ollama reachable — ${models.length} model(s)`,
-          models,
-        };
-      } catch (e) {
-        return {
-          ok: false,
-          message: `Cannot reach Ollama: ${e}`,
-          models: null,
-        };
-      }
-    }
-    return {
-      ok: false,
-      message:
-        "Full connection test requires the desktop app (API keys stay in the OS keyring).",
-      models: null,
-    };
+    return testProviderInBrowser(providerId, providerType, baseUrl);
   }
   return provApi.testConnection(providerId, providerType, baseUrl);
 }

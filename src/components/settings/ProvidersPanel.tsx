@@ -208,7 +208,7 @@ export function ProvidersPanel() {
           {!isTauri() && (
             <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">
               <span aria-hidden>⚠</span>
-              Almacenamiento web (menos seguro) — las API keys se guardan en localStorage de este navegador.
+              Modo Web: Las claves se guardan localmente. El botón Test verifica la API desde el navegador (Gemini / OpenRouter / Ollama).
             </p>
           )}
         </div>

@@ -238,7 +238,7 @@ function keyPreview(apiKey: string): string {
   return `${apiKey.slice(0, 4)}…${apiKey.slice(-4)} (len=${apiKey.length})`;
 }
 
-/** Native Gemini REST (browser-friendly; key as query param). */
+/** Gemini: try OpenAI-compatible endpoint, then native generateContent (browser CORS OK). */
 async function callGeminiGenerateContent(opts: {
   apiKey: string;
   model: string;
@@ -249,13 +249,66 @@ async function callGeminiGenerateContent(opts: {
 }): Promise<OpenAICompatibleResult> {
   let model = opts.model.trim();
   if (model.startsWith("models/")) model = model.slice(7);
-  // AI Studio OpenAI-style ids still work on generateContent
-  const url =
+
+  const openaiMessages = [
+    ...(opts.system?.trim()
+      ? [{ role: "system", content: opts.system }]
+      : []),
+    ...opts.messages.map((m) => ({
+      role: m.role === "model" ? "assistant" : m.role === "assistant" ? "assistant" : "user",
+      content: m.content,
+    })),
+  ];
+
+  // 1) OpenAI-compatible surface (Bearer + x-goog-api-key)
+  const openaiUrl =
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  console.error("[neox/chat] Gemini OpenAI-compat", {
+    url: openaiUrl,
+    model,
+    keyPreview: keyPreview(opts.apiKey),
+  });
+  try {
+    const res = await fetch(openaiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.apiKey}`,
+        "x-goog-api-key": opts.apiKey,
+      },
+      body: JSON.stringify({
+        model,
+        messages: openaiMessages,
+        max_tokens: 2048,
+        stream: false,
+      }),
+      signal: opts.signal,
+    });
+    const text = await res.text();
+    if (res.ok) {
+      const json = JSON.parse(text);
+      const content = json?.choices?.[0]?.message?.content || "";
+      opts.onStream?.(content);
+      return {
+        content,
+        inputTokens: json?.usage?.prompt_tokens || 0,
+        outputTokens: json?.usage?.completion_tokens || 0,
+      };
+    }
+    console.error("[neox/chat] Gemini OpenAI-compat fail", res.status, text.slice(0, 200));
+  } catch (e) {
+    if (opts.signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) {
+      throw new Error("Generación cancelada.");
+    }
+    console.error("[neox/chat] Gemini OpenAI-compat network", e);
+  }
+
+  // 2) Native generateContent (query key + header)
+  const nativeUrl =
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent` +
     `?key=${encodeURIComponent(opts.apiKey)}`;
-
   console.error("[neox/chat] Gemini generateContent", {
-    url: url.replace(opts.apiKey, keyPreview(opts.apiKey)),
+    url: nativeUrl.replace(opts.apiKey, keyPreview(opts.apiKey)),
     model,
     keyPreview: keyPreview(opts.apiKey),
   });
@@ -268,7 +321,9 @@ async function callGeminiGenerateContent(opts: {
     }));
 
   const body: Record<string, unknown> = {
-    contents,
+    contents: contents.length
+      ? contents
+      : [{ role: "user", parts: [{ text: "Hello" }] }],
     generationConfig: { maxOutputTokens: 2048 },
   };
   if (opts.system?.trim()) {
@@ -277,9 +332,12 @@ async function callGeminiGenerateContent(opts: {
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetch(nativeUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": opts.apiKey,
+      },
       body: JSON.stringify(body),
       signal: opts.signal,
     });
@@ -287,8 +345,6 @@ async function callGeminiGenerateContent(opts: {
     if (opts.signal?.aborted || (e instanceof DOMException && e.name === "AbortError")) {
       throw new Error("Generación cancelada.");
     }
-    const msg = e instanceof Error ? e.message : String(e);
-    console.error("[neox/chat] Gemini network error", msg);
     throw new Error(
       "No se pudo conectar con Gemini (red o CORS). Comprueba la API Key y la conexión."
     );
@@ -296,21 +352,16 @@ async function callGeminiGenerateContent(opts: {
 
   const text = await res.text();
   if (!res.ok) {
-    console.error("[neox/chat] Gemini HTTP", res.status, text.slice(0, 300));
+    console.error("[neox/chat] Gemini native HTTP", res.status, text.slice(0, 300));
     if (res.status === 400 || res.status === 401 || res.status === 403) {
       throw new Error(
-        "Gemini rechazó la API Key. En Ajustes → Providers usa una clave de Google AI Studio (AIza…), proveedor Google."
+        "Gemini rechazó la API Key o el modelo. Crea una clave en Google AI Studio (AIza…), sin restricciones de HTTP referrer, y elige un modelo tipo gemini-2.0-flash."
       );
     }
     throw new Error(`Gemini error ${res.status}: ${text.slice(0, 300)}`);
   }
 
-  let json: any;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new Error("Gemini devolvió una respuesta no JSON");
-  }
+  const json = JSON.parse(text);
   const content =
     json?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ||
     "";
