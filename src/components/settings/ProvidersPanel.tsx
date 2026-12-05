@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, CheckCircle2, XCircle, Loader2, Eye, EyeOff } from "lucide-react";
 import { useAppStore } from "@/stores/appStore";
+import { isTauri } from "@/lib/tauri";
 import type { ProviderConfig, ProviderId, ModelInfo } from "@/types";
 import { v4 as uuid } from "uuid";
 
@@ -185,9 +186,15 @@ export function ProvidersPanel() {
         <div>
           <h2 className="text-base font-medium">Providers & Models</h2>
           <p className="mt-1 text-sm text-surface-400">
-            Add multiple AI providers at once (DeepSeek, OpenRouter, Ollama, custom). Switch models per chat. Keys stay in the OS keyring;
-            production builds use OS-level secure storage via Tauri.
+            Add multiple AI providers at once (DeepSeek, OpenRouter, Ollama, custom). Switch models per chat.
+            Desktop uses the OS keyring; the web/PWA version stores keys in this browser.
           </p>
+          {!isTauri() && (
+            <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">
+              <span aria-hidden>⚠</span>
+              Almacenamiento web (menos seguro) — las API keys se guardan en localStorage de este navegador.
+            </p>
+          )}
         </div>
         <button onClick={() => setShowAdd(true)} className="neox-btn-primary shrink-0">
           <Plus className="h-4 w-4" />

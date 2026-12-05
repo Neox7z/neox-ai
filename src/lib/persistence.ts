@@ -103,15 +103,47 @@ export async function deleteConversationFromDb(id: string): Promise<void> {
 
 // ---------- Providers ----------
 
+const WEB_KEYS_STORAGE = "neox_web_api_keys_v1";
+
+function readWebKeys(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(WEB_KEYS_STORAGE);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeWebKeys(map: Record<string, string>): void {
+  try {
+    localStorage.setItem(WEB_KEYS_STORAGE, JSON.stringify(map));
+  } catch (e) {
+    console.warn("Could not persist API keys to localStorage:", e);
+  }
+}
+
+/** Hydrate in-memory cache from localStorage (browser / PWA only). */
+export function hydrateWebApiKeys(): void {
+  if (typeof window === "undefined" || isTauri()) return;
+  const map = readWebKeys();
+  (window as any).__NEOX_KEYS = { ...((window as any).__NEOX_KEYS || {}), ...map };
+}
+
 export async function persistProvider(
   p: ProviderConfig,
   apiKey?: string
 ): Promise<void> {
   if (!isTauri()) {
-    // Browser fallback: keep key only in-session (never localStorage)
-    if (apiKey) {
+    // Browser / PWA: session memory + localStorage (less secure than OS keyring)
+    if (apiKey && apiKey.trim()) {
+      const key = apiKey.trim();
       (window as any).__NEOX_KEYS = (window as any).__NEOX_KEYS || {};
-      (window as any).__NEOX_KEYS[p.id] = apiKey;
+      (window as any).__NEOX_KEYS[p.id] = key;
+      const map = readWebKeys();
+      map[p.id] = key;
+      writeWebKeys(map);
     }
     return;
   }
@@ -164,6 +196,11 @@ export async function deleteProviderFromDb(id: string): Promise<void> {
     if ((window as any).__NEOX_KEYS) {
       delete (window as any).__NEOX_KEYS[id];
     }
+    const map = readWebKeys();
+    if (id in map) {
+      delete map[id];
+      writeWebKeys(map);
+    }
     return;
   }
   await provApi.remove(id);
@@ -173,8 +210,17 @@ export async function resolveApiKey(providerId: string): Promise<string | null> 
   if (isTauri()) {
     return secrets.get(providerId);
   }
-  // Browser session only
-  return (window as any).__NEOX_KEYS?.[providerId] ?? null;
+  // Memory first, then localStorage (PWA / browser)
+  const mem = (window as any).__NEOX_KEYS?.[providerId];
+  if (mem) return mem;
+  const map = readWebKeys();
+  const fromStore = map[providerId];
+  if (fromStore) {
+    (window as any).__NEOX_KEYS = (window as any).__NEOX_KEYS || {};
+    (window as any).__NEOX_KEYS[providerId] = fromStore;
+    return fromStore;
+  }
+  return null;
 }
 
 export async function testProviderConnection(

@@ -10,6 +10,7 @@ import { TasksView } from "@/components/tasks/TasksView";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { LabView } from "@/components/lab/LabView";
 import { bootstrapBuiltinAgents, bootstrapBuiltinSkills } from "@/core/bootstrap";
+import { hydrateWebApiKeys } from "@/lib/persistence";
 
 function App() {
   const activeView = useAppStore((s) => s.activeView);
@@ -20,6 +21,7 @@ function App() {
   const skills = useAppStore((s) => s.skills);
 
   useEffect(() => {
+    hydrateWebApiKeys();
     // Bootstrap built-in agents & skills on first load
     if (agents.length === 0) {
       setAgents(bootstrapBuiltinAgents());
