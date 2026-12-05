@@ -129,12 +129,8 @@ pub fn save_conversation_full(
     db: State<'_, Database>,
     payload: SaveConversationPayload,
 ) -> Result<(), String> {
-    db.upsert_conversation(&payload.conversation)
-        .map_err(map_db_err)?;
-    for m in &payload.messages {
-        let _ = db.insert_message(m);
-    }
-    Ok(())
+    db.save_conversation_full(&payload.conversation, &payload.messages)
+        .map_err(map_db_err)
 }
 
 // ---------- Providers (metadata only) ----------

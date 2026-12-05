@@ -396,6 +396,78 @@ CREATE TABLE IF NOT EXISTS mcp_servers (
         Ok(())
     }
 
+    /// Atomically upsert conversation + all messages. Any failure rolls back the whole unit.
+    pub fn save_conversation_full(
+        &self,
+        conversation: &ConversationRow,
+        messages: &[MessageRow],
+    ) -> DbResult<()> {
+        let mut conn = self.conn.lock().map_err(|e| DbError::Other(e.to_string()))?;
+        let tx = conn.unchecked_transaction()?;
+
+        tx.execute(
+            "INSERT INTO conversations (id, title, project_id, model_id, provider_id, mode, created_at, updated_at, archived)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT(id) DO UPDATE SET
+               title = excluded.title,
+               project_id = excluded.project_id,
+               model_id = excluded.model_id,
+               provider_id = excluded.provider_id,
+               mode = excluded.mode,
+               updated_at = excluded.updated_at,
+               archived = excluded.archived",
+            params![
+                conversation.id,
+                conversation.title,
+                conversation.project_id,
+                conversation.model_id,
+                conversation.provider_id,
+                conversation.mode,
+                conversation.created_at,
+                conversation.updated_at,
+                if conversation.archived { 1 } else { 0 },
+            ],
+        )?;
+
+        for m in messages {
+            tx.execute(
+                "INSERT INTO messages (
+                    id, conversation_id, role, content, model_id, provider_id, agent_id,
+                    tokens_input, tokens_output, latency_ms, status, created_at
+                 ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
+                 ON CONFLICT(id) DO UPDATE SET
+                   conversation_id = excluded.conversation_id,
+                   role = excluded.role,
+                   content = excluded.content,
+                   model_id = excluded.model_id,
+                   provider_id = excluded.provider_id,
+                   agent_id = excluded.agent_id,
+                   tokens_input = excluded.tokens_input,
+                   tokens_output = excluded.tokens_output,
+                   latency_ms = excluded.latency_ms,
+                   status = excluded.status,
+                   created_at = excluded.created_at",
+                params![
+                    m.id,
+                    m.conversation_id,
+                    m.role,
+                    m.content,
+                    m.model_id,
+                    m.provider_id,
+                    m.agent_id,
+                    m.tokens_input,
+                    m.tokens_output,
+                    m.latency_ms,
+                    m.status,
+                    m.created_at,
+                ],
+            )?;
+        }
+
+        tx.commit()?;
+        Ok(())
+    }
+
     // ---------- Providers (metadata only — no API keys) ----------
 
     pub fn list_providers(&self) -> DbResult<Vec<ProviderRow>> {
