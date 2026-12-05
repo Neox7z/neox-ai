@@ -9,6 +9,12 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      PKG_CONFIG_ALLOW_CROSS: "1"
+      OPENSSL_STATIC: "0"
+      OPENSSL_DIR: /usr
+      OPENSSL_INCLUDE_DIR: /usr/include
+      OPENSSL_LIB_DIR: /usr/lib/x86_64-linux-gnu
     steps:
       - name: Checkout
         uses: actions/checkout@v4.1.7
@@ -48,23 +54,20 @@ jobs:
             echo "NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
             echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           fi
-          echo "SDK=$ANDROID_HOME NDK=$NDK_PATH"
 
       - name: Install Rust + Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
-      - name: Install Linux deps
+      - name: Install Linux deps (OpenSSL)
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libssl-dev unzip
+          sudo apt-get install -y build-essential curl wget file libssl-dev pkg-config unzip
 
       - name: tauri android init
         run: |
-          if [ -d src-tauri/gen/android ]; then
-            echo "gen/android already present"
-          else
+          if [ ! -d src-tauri/gen/android ]; then
             npx tauri android init --ci
           fi
           test -d src-tauri/gen/android
@@ -76,9 +79,7 @@ jobs:
         if: always()
         run: |
           mkdir -p artifacts-apk
-          find src-tauri/gen/android -name "*.apk" -type f 2>/dev/null | while read -r f; do
-            cp -v "$f" "artifacts-apk/"
-          done
+          find src-tauri/gen/android -name "*.apk" -type f 2>/dev/null | while read -r f; do cp -v "$f" artifacts-apk/; done
           ls -la artifacts-apk || true
 
       - name: Upload APK artifact
