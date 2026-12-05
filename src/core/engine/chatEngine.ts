@@ -59,7 +59,27 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   let outputTokens = 0;
 
   try {
-    if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek" || provider.providerId === "custom" || provider.providerId === "google") {
+    if (provider.providerId === "google") {
+      const result = await callGeminiGenerateContent({
+        apiKey: await resolveApiKey(provider),
+        model: model.id,
+        system: systemPrompt,
+        messages: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          content: m.content,
+        })),
+        onStream,
+      });
+      content = result.content;
+      inputTokens = result.inputTokens;
+      outputTokens = result.outputTokens;
+    } else if (
+      provider.providerId === "openai" ||
+      provider.providerId === "openrouter" ||
+      provider.providerId === "groq" ||
+      provider.providerId === "deepseek" ||
+      provider.providerId === "custom"
+    ) {
       const result = await callOpenAICompatible({
         baseUrl: (provider.baseUrl || getDefaultBaseUrl(provider.providerId)).replace(/\/+$/, ""),
         apiKey: await resolveApiKey(provider),
@@ -67,7 +87,10 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
         providerType: provider.providerId,
         messages: [
           { role: "system", content: systemPrompt },
-          ...messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
+          ...messages.map((m) => ({
+            role: m.role === "assistant" ? "assistant" : "user",
+            content: m.content,
+          })),
         ],
         stream: !!req.onStream,
         onStream,
@@ -189,6 +212,102 @@ interface OpenAICompatibleResult {
   outputTokens: number;
 }
 
+/** Build .../chat/completions once — no double /v1 or duplicate path. */
+function resolveChatCompletionsUrl(baseUrl: string): string {
+  let u = baseUrl.trim().replace(/\/+$/, "");
+  u = u.replace(/\/v1\/v1$/i, "/v1");
+  if (/\/chat\/completions$/i.test(u)) return u;
+  // Ollama OpenAI compat often at /v1
+  if (u.endsWith("/api") && !u.includes("openrouter")) {
+    // leave as-is; caller should set full root
+  }
+  return `${u}/chat/completions`;
+}
+
+function keyPreview(apiKey: string): string {
+  if (apiKey.length <= 8) return `(short len=${apiKey.length})`;
+  return `${apiKey.slice(0, 4)}…${apiKey.slice(-4)} (len=${apiKey.length})`;
+}
+
+/** Native Gemini REST (browser-friendly; key as query param). */
+async function callGeminiGenerateContent(opts: {
+  apiKey: string;
+  model: string;
+  system: string;
+  messages: { role: string; content: string }[];
+  onStream?: (p: string) => void;
+}): Promise<OpenAICompatibleResult> {
+  let model = opts.model.trim();
+  if (model.startsWith("models/")) model = model.slice(7);
+  // AI Studio OpenAI-style ids still work on generateContent
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent` +
+    `?key=${encodeURIComponent(opts.apiKey)}`;
+
+  console.error("[neox/chat] Gemini generateContent", {
+    url: url.replace(opts.apiKey, keyPreview(opts.apiKey)),
+    model,
+    keyPreview: keyPreview(opts.apiKey),
+  });
+
+  const contents = opts.messages
+    .filter((m) => m.content?.trim())
+    .map((m) => ({
+      role: m.role === "model" || m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    }));
+
+  const body: Record<string, unknown> = {
+    contents,
+    generationConfig: { maxOutputTokens: 2048 },
+  };
+  if (opts.system?.trim()) {
+    body.systemInstruction = { parts: [{ text: opts.system }] };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[neox/chat] Gemini network error", msg);
+    throw new Error(
+      "No se pudo conectar con Gemini (red o CORS). Comprueba la API Key y la conexión."
+    );
+  }
+
+  const text = await res.text();
+  if (!res.ok) {
+    console.error("[neox/chat] Gemini HTTP", res.status, text.slice(0, 300));
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw new Error(
+        "Gemini rechazó la API Key. En Ajustes → Providers usa una clave de Google AI Studio (AIza…), proveedor Google."
+      );
+    }
+    throw new Error(`Gemini error ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  let json: any;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error("Gemini devolvió una respuesta no JSON");
+  }
+  const content =
+    json?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ||
+    "";
+  opts.onStream?.(content);
+  return {
+    content,
+    inputTokens: json?.usageMetadata?.promptTokenCount || 0,
+    outputTokens: json?.usageMetadata?.candidatesTokenCount || 0,
+  };
+}
+
 async function callOpenAICompatible(opts: {
   baseUrl: string;
   apiKey: string;
@@ -198,27 +317,22 @@ async function callOpenAICompatible(opts: {
   stream: boolean;
   onStream?: (p: string) => void;
 }): Promise<OpenAICompatibleResult> {
-  const base = opts.baseUrl.replace(/\/+$/, "");
-  const url = `${base}/chat/completions`;
+  const url = resolveChatCompletionsUrl(opts.baseUrl);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${opts.apiKey}`,
   };
-  // Gemini (Google AI Studio keys) accept Bearer and/or x-goog-api-key
-  if (opts.providerType === "google") {
-    headers["x-goog-api-key"] = opts.apiKey;
+  if (opts.providerType === "openrouter") {
+    headers["HTTP-Referer"] = "https://neox7z.github.io/neox-ai/";
+    headers["X-Title"] = "Neox AI";
   }
 
-  const keyPreview =
-    opts.apiKey.length <= 8
-      ? "(short)"
-      : `${opts.apiKey.slice(0, 4)}…${opts.apiKey.slice(-4)} (len=${opts.apiKey.length})`;
-  console.debug("[neox/chat]", {
-    providerType: opts.providerType || "openai-compatible",
+  console.error("[neox/chat] OpenAI-compatible request", {
+    providerType: opts.providerType || "unknown",
     url,
     model: opts.model,
-    auth: "Bearer + " + (opts.providerType === "google" ? "x-goog-api-key" : "Bearer-only"),
-    keyPreview,
+    authorization: "Bearer <redacted>",
+    keyPreview: keyPreview(opts.apiKey),
   });
 
   let res: Response;
@@ -230,7 +344,7 @@ async function callOpenAICompatible(opts: {
         model: opts.model,
         messages: opts.messages,
         stream: opts.stream,
-        max_tokens: 2048,  // free-tier safe (OpenRouter ~4000 cap)
+        max_tokens: 2048,
       }),
     });
   } catch (e) {
@@ -254,6 +368,11 @@ async function callOpenAICompatible(opts: {
     if (res.status === 400 && /api key|auth|invalid.?argument|INVALID_ARGUMENT/i.test(text)) {
       throw new Error(
         "Gemini rechazó la API Key (400). En Ajustes → Providers pega una clave de Google AI Studio (AIza…) en el proveedor Google, sin comillas ni prefijo Bearer."
+      );
+    }
+    if (res.status === 404) {
+      throw new Error(
+        `URL no encontrada (404): ${url}. En Ajustes la Base URL debe ser la raíz (ej. https://openrouter.ai/api/v1), sin /chat/completions duplicado.`
       );
     }
     throw new Error(`Provider error ${res.status}: ${text.slice(0, 300)}`);
