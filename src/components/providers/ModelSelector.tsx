@@ -10,10 +10,11 @@ interface ModelSelectorProps {
 export function ModelSelector({
   conversationId,
   currentModelId,
-  currentProviderId: _currentProviderId,
+  currentProviderId,
 }: ModelSelectorProps) {
   const providers = useAppStore((s) => s.providers);
   const updateConversation = useAppStore((s) => s.updateConversation);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const settings = useAppStore((s) => s.settings);
 
   const enabledProviders = providers.filter((p) => p.enabled);
@@ -21,13 +22,26 @@ export function ModelSelector({
     p.models.map((m) => ({ ...m, providerName: p.name, providerConfigId: p.id }))
   );
 
+  // Exact provider + model first so keys/base URLs never cross
   const selected =
+    allModels.find(
+      (m) => m.providerConfigId === currentProviderId && m.id === currentModelId
+    ) ||
+    allModels.find(
+      (m) =>
+        m.providerConfigId === settings.defaultProviderId && m.id === currentModelId
+    ) ||
     allModels.find((m) => m.id === currentModelId) ||
     allModels.find((m) => m.id === settings.defaultModelId) ||
     allModels[0];
 
   const handleChange = (value: string) => {
     const [providerConfigId, modelId] = value.split("::");
+    if (!providerConfigId || !modelId) return;
+    updateSettings({
+      defaultProviderId: providerConfigId,
+      defaultModelId: modelId,
+    });
     if (conversationId) {
       updateConversation(conversationId, {
         providerId: providerConfigId,
@@ -54,7 +68,7 @@ export function ModelSelector({
         {enabledProviders.map((p) => (
           <optgroup key={p.id} label={p.name}>
             {p.models.map((m) => (
-              <option key={m.id} value={`${p.id}::${m.id}`}>
+              <option key={`${p.id}::${m.id}`} value={`${p.id}::${m.id}`}>
                 {m.name}
               </option>
             ))}

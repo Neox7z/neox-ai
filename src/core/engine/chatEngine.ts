@@ -21,14 +21,16 @@ export interface ChatRequest {
 export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   const { messages, mode, modelId, providerId, providers, onStream } = req;
 
-  // Find provider
-  let provider = providers.find((p) => p.id === providerId && p.enabled);
-  if (!provider) {
-    provider = providers.find((p) => p.isDefault && p.enabled);
-  }
-  if (!provider) {
-    provider = providers.find((p) => p.enabled && p.status === "connected");
-  }
+  // Resolve provider: exact config id, else owner of modelId (never cross-wire keys)
+  let provider =
+    (providerId
+      ? providers.find((p) => p.id === providerId && p.enabled)
+      : undefined) ||
+    (modelId
+      ? providers.find((p) => p.enabled && p.models.some((m) => m.id === modelId))
+      : undefined) ||
+    providers.find((p) => p.isDefault && p.enabled) ||
+    providers.find((p) => p.enabled && p.status === "connected");
 
   if (!provider) {
     throw new Error(
@@ -36,9 +38,9 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
     );
   }
 
-  // Resolve model
+  // Model must belong to this provider (avoids OpenRouter key + wrong model mix)
   const model =
-    provider.models.find((m) => m.id === modelId) ||
+    (modelId ? provider.models.find((m) => m.id === modelId) : undefined) ||
     provider.models[0];
 
   if (!model) {
@@ -59,7 +61,7 @@ export async function sendChatMessage(req: ChatRequest): Promise<Message> {
   try {
     if (provider.providerId === "openai" || provider.providerId === "openrouter" || provider.providerId === "groq" || provider.providerId === "deepseek" || provider.providerId === "custom") {
       const result = await callOpenAICompatible({
-        baseUrl: provider.baseUrl || getDefaultBaseUrl(provider.providerId),
+        baseUrl: (provider.baseUrl || getDefaultBaseUrl(provider.providerId)).replace(/\/+$/, ""),
         apiKey: await resolveApiKey(provider),
         model: model.id,
         messages: [
@@ -195,6 +197,7 @@ async function callOpenAICompatible(opts: {
       model: opts.model,
       messages: opts.messages,
       stream: opts.stream,
+      max_tokens: 2048,
     }),
   });
 
@@ -262,7 +265,7 @@ async function callAnthropic(opts: {
       model: opts.model,
       system: opts.system,
       messages: opts.messages,
-      max_tokens: 4096,
+      max_tokens: 2048,
       stream: opts.stream,
     }),
   });
